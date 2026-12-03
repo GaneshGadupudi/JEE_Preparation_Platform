@@ -13,6 +13,7 @@ import { isPhoneDevice } from "@/lib/exam-device";
 
 // How often to sit a full mock, based on how close the exam is.
 function schedule(daysLeft) {
+  if (daysLeft == null) return { cadence: "Set your exam date", tip: "Add your target exam date in your profile to get a suggested schedule." };
   if (daysLeft <= 30) return { cadence: "Every 3 days", tip: "The exam is close. Sit a full mock every 3 days and clear your mistake book after each one." };
   if (daysLeft <= 90) return { cadence: "Once a week", tip: "Take one full mock a week, then spend a day on the chapters it showed as weak." };
   return { cadence: "Once every 2 weeks", tip: "There is plenty of time. Build chapters first and use a mock every two weeks to check progress." };
@@ -70,7 +71,7 @@ export default function MockTests({ daysLeft, history, activeSession, ready, onH
       <Card>
         <p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR MOCK SCHEDULE</p>
         <h2 className="mt-2 text-lg font-extrabold text-[#27314c]">{plan.cadence}</h2>
-        <p className="mt-1 text-xs leading-5 text-[#73809b]">{daysLeft} days to your exam. {plan.tip}</p>
+        <p className="mt-1 text-xs leading-5 text-[#73809b]">{daysLeft == null ? plan.tip : `${daysLeft} days to your exam. ${plan.tip}`}</p>
       </Card>
     </div>
 

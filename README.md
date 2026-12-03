@@ -1,6 +1,6 @@
 # JEE Compass — Preparation Platform & Mentorship Network
 
-A full-stack, enterprise-grade web application for JEE Main and JEE Advanced aspirants featuring adaptive practice, previous year questions (PYQ) review, live 1-on-1 doubt mentoring desks, mentor application lifecycle management, and a centralized administrative command center.
+A full-stack, enterprise-grade web application for JEE Main and JEE Advanced aspirants featuring adaptive practice, previous year questions (PYQ) review, written mentor solutions, mentor application lifecycle management, and a centralized administrative command center.
 
 ---
 
@@ -60,15 +60,11 @@ node scripts/migrate-mentor-applications.mjs
 ```
 
 ### 5. Admin Account Provisioning
-Provision the verified administrator account into `dbo.Users` with bcrypt password hashing:
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your ignored `.env.local` file, then provision the administrator account into `dbo.Users`:
 ```bash
-node scripts/seed-admin.mjs
+node --env-file=.env.local scripts/seed-admin.mjs
 ```
-
-**Verified Admin Account Credentials:**
-- **Email:** `admin@jeecompass.com`
-- **Password:** `%R6jdv^qbq!3t46b`
-- **Role:** `admin`
+The database stores a bcrypt password hash, never the plaintext password. If the account already exists, omitting `ADMIN_PASSWORD` preserves its current password.
 
 ---
 
@@ -143,8 +139,9 @@ node scripts/test-mentor-admin-flow.mjs
 
 Run the live HTTP API suite against `http://localhost:3000`:
 ```bash
-node scripts/test-http-apis.mjs
+node --env-file=.env.local scripts/test-http-apis.mjs
 ```
+The HTTP test uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env.local`; run it only against a local test instance and database.
 
 Run the full Next.js production build:
 ```bash

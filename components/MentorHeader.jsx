@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Video, PenTool, LogOut, Sun, Moon, Award } from "lucide-react";
+import { PenTool, LogOut, Sun, Moon, Award } from "lucide-react";
 import { useTheme } from "@/components/ThemeToggle";
 
-export default function MentorHeader({ currentTab = "video", onSelectTab = null }) {
+export default function MentorHeader({ currentTab = "written", onSelectTab = null }) {
   const router = useRouter();
   const [dark, setDark] = useTheme();
   const [mentorUser, setMentorUser] = useState(null);
@@ -31,7 +31,6 @@ export default function MentorHeader({ currentTab = "video", onSelectTab = null 
   };
 
   const isTabActive = (tabName) => {
-    if (tabName === "video") return currentTab === "video" || currentTab === "sessions";
     if (tabName === "written") return currentTab === "written" || currentTab === "written-solutions";
     return currentTab === tabName;
   };
@@ -77,19 +76,8 @@ export default function MentorHeader({ currentTab = "video", onSelectTab = null 
             </div>
           </Link>
 
-          {/* Navigation: 1-on-1 Sessions and Written Solutions */}
+          {/* Navigation: Written Solutions */}
           <nav className="flex items-center gap-1 sm:gap-1.5 border-l border-[#dfe5ef] pl-2 sm:pl-4 overflow-x-auto no-scrollbar">
-            <Link
-              href="/mentor/dashboard?section=video"
-              onClick={(e) => handleNavClick("video", e)}
-              className={navItemClass("video")}
-              title="1-on-1 Doubt Sessions"
-            >
-              <Video size={14} className="sm:size-[15px]" />
-              <span className="hidden sm:inline">1-on-1 Sessions</span>
-              <span className="sm:hidden">1-on-1</span>
-            </Link>
-
             <Link
               href="/mentor/dashboard?section=written"
               onClick={(e) => handleNavClick("written", e)}

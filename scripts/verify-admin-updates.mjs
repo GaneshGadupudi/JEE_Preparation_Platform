@@ -1,12 +1,22 @@
 import sql from "mssql/msnodesqlv8.js";
 
 async function verify() {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD in the environment before running this verification.");
+  }
+
   console.log("=== VERIFYING DATABASE STATE ===");
   const pool = await sql.connect({
-    server: "localhost",
-    database: "JEE_Preparation_Platform",
-    driver: "ODBC Driver 18 for SQL Server",
-    options: { trustedConnection: true, encrypt: false, instanceName: "SQLEXPRESS" }
+    server: process.env.MSSQL_SERVER || "localhost",
+    database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
+    driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
+    options: {
+      trustedConnection: true,
+      encrypt: false,
+      instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS",
+    },
   });
 
   const [apps, pyqQ, pyqO, doubtReq, users] = await Promise.all([
@@ -27,18 +37,18 @@ async function verify() {
     throw new Error("Some tables were not completely emptied!");
   }
 
-  const adminFound = users.recordset.find(u => u.Email === "admin@jeecompass.com" && u.Role === "admin");
+  const adminFound = users.recordset.find((u) => u.Email.toLowerCase() === adminEmail.toLowerCase() && u.Role === "admin");
   if (!adminFound) {
     throw new Error("Admin user not found in dbo.Users!");
   }
-  console.log(`[DB] Admin account verified: Id=${adminFound.Id}, Email=${adminFound.Email}, Role=${adminFound.Role}`);
+  console.log(`[DB] Admin account verified: Id=${adminFound.Id}, Role=${adminFound.Role}`);
 
   console.log("\n=== VERIFYING LIVE HTTP ENDPOINTS ===");
   // Test admin login
   const loginRes = await fetch("http://localhost:3000/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: "admin@jeecompass.com", password: "%R6jdv^qbq!3t46b" })
+    body: JSON.stringify({ email: adminEmail, password: adminPassword })
   });
   const cookie = loginRes.headers.get("set-cookie")?.split(";")[0];
   console.log(`[HTTP] Admin Login: status=${loginRes.status}, cookie=${Boolean(cookie)}`);

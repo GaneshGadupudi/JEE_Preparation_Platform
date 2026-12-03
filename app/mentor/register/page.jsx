@@ -180,7 +180,7 @@ export default function MentorRegisterPage() {
                   Become a Verified JEE Mentor
                 </h1>
                 <p className="mt-2 text-sm text-[#69758d] leading-relaxed">
-                  Join our elite cohort of IITian & top faculty mentors. Conduct live 1-on-1 doubt clearing calls, guide exam strategy, and help aspirants achieve dream ranks.
+                  Join our elite cohort of IITian & top faculty mentors. Provide handwritten step-by-step solutions, guide exam strategy, and help aspirants achieve dream ranks.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -415,7 +415,7 @@ export default function MentorRegisterPage() {
                   </span>
                   <div>
                     <h2 className="text-base font-extrabold text-[#18223c]">Teaching Expertise & Pedagogy</h2>
-                    <p className="text-xs text-[#73809b]">Select topics you are confident resolving in live 1-on-1 calls</p>
+                    <p className="text-xs text-[#73809b]">Select topics you are confident solving in written-solution requests</p>
                   </div>
                 </div>
 

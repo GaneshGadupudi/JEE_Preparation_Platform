@@ -269,7 +269,7 @@ function ApplicationStatusContent() {
                     <div>
                       <h4 className="text-sm font-extrabold text-[#247b70]">You are an Approved JEE Mentor!</h4>
                       <p className="text-xs text-[#247b70]/80">
-                        Log in with your email to start accepting live 1-on-1 doubt clearing video calls.
+                        Log in with your email to start accepting written-solution requests.
                       </p>
                     </div>
                   </div>

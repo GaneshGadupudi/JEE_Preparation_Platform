@@ -4,18 +4,24 @@ import sql from "mssql/msnodesqlv8.js";
 import bcrypt from "bcryptjs";
 
 const dbConfig = {
-  server: "localhost",
-  database: "JEE_Preparation_Platform",
-  driver: "ODBC Driver 18 for SQL Server",
+  server: process.env.MSSQL_SERVER || "localhost",
+  database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
+  driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
   options: {
     trustedConnection: true,
     encrypt: false,
-    instanceName: "SQLEXPRESS",
+    instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS",
   },
   pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
 };
 
 async function runTests() {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD in the environment before running this test.");
+  }
+
   console.log("=== STARTING FULL END-TO-END VERIFICATION ===");
   const pool = await sql.connect(dbConfig);
   console.log("[DB] Connected to MSSQL server SQLEXPRESS / JEE_Preparation_Platform");
@@ -33,13 +39,16 @@ async function runTests() {
 
   // 2. Verify Admin user in dbo.Users
   const adminCheck = await pool.request()
-    .input("email", sql.VarChar(150), "admin@jeecompass.com")
+    .input("email", sql.NVarChar(320), adminEmail)
     .query("SELECT Id, Name, Email, PasswordHash, Role FROM dbo.Users WHERE Email = @email");
   const adminUser = adminCheck.recordset[0];
   if (!adminUser) {
-    throw new Error("Admin user admin@jeecompass.com not found in DB!");
+    throw new Error("Configured admin user not found in dbo.Users.");
   }
-  const passwordMatch = await bcrypt.compare("%R6jdv^qbq!3t46b", adminUser.PasswordHash);
+  const passwordMatch = await bcrypt.compare(adminPassword, adminUser.PasswordHash);
+  if (adminUser.Role !== "admin" || !passwordMatch) {
+    throw new Error("Configured admin credentials did not match the admin account in dbo.Users.");
+  }
   console.log(`[Auth] Admin user verified: Id=${adminUser.Id}, Role=${adminUser.Role}, PasswordValid=${passwordMatch}`);
 
   // 3. Test Direct Insertion / Application Flow

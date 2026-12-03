@@ -127,11 +127,11 @@ export default function HomePage() {
                   Guide the next generation of JEE toppers
                 </h2>
                 <p className="mt-3 text-base text-[#69758d] leading-relaxed">
-                  Are you an IITian, NITian, or passionate educator? Join our network of verified mentors. Conduct live 1-on-1 doubt clearing video sessions, share tactical problem-solving methods, and earn while empowering aspirants.
+                  Are you an IITian, NITian, or passionate educator? Join our network of verified mentors. Provide handwritten step-by-step solutions and share tactical problem-solving methods while empowering aspirants.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-4 text-xs font-bold text-[#46516c]">
                   <span className="flex items-center gap-1.5 text-[#2c967b]">
-                    ✓ Flexible 1-on-1 video sessions
+                    ✓ Flexible written-solution mentoring
                   </span>
                   <span className="flex items-center gap-1.5 text-[#2c967b]">
                     ✓ Built-in interactive whiteboard

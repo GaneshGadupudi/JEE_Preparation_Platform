@@ -1,4 +1,3 @@
-import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import sql from "mssql/msnodesqlv8.js";
 
@@ -13,84 +12,68 @@ const config = {
   },
 };
 
-function generatePassword() {
-  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*";
-  let pwd = "";
-  for (let i = 0; i < 16; i++) {
-    pwd += chars.charAt(crypto.randomInt(0, chars.length));
-  }
-  return pwd;
-}
-
 async function main() {
-  const args = process.argv.slice(2);
-  let email = process.env.ADMIN_EMAIL?.trim() || "admin@jeecompass.com";
-  let password = "";
-
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--email" && args[i + 1]) email = args[++i];
-    if (args[i] === "--password" && args[i + 1]) password = args[++i];
+  const email = process.env.ADMIN_EMAIL?.trim();
+  const password = process.env.ADMIN_PASSWORD;
+  if (!email) {
+    throw new Error("Set ADMIN_EMAIL before running this script.");
   }
+  const normalizedEmail = email.trim().toLowerCase();
 
-  if (!password) {
-    password = generatePassword();
+  if (password && password.length < 12) {
+    throw new Error("ADMIN_PASSWORD must be at least 12 characters.");
   }
 
   const pool = await sql.connect(config);
-  const normalizedEmail = email.trim().toLowerCase();
-
-  // Check if user exists
-  const existingRes = await pool.request()
-    .input("email", sql.NVarChar(320), normalizedEmail)
-    .query("SELECT TOP (1) Id, Name, Email, Role FROM dbo.Users WHERE Email = @email");
-
-  const hash = await bcrypt.hash(password, 12);
-  let user;
-
-  if (existingRes.recordset.length > 0) {
-    user = existingRes.recordset[0];
-    await pool.request()
-      .input("id", sql.Int, user.Id)
-      .input("passwordHash", sql.NVarChar(255), hash)
-      .query("UPDATE dbo.Users SET Role = 'admin', PasswordHash = @passwordHash WHERE Id = @id");
-    console.log(`Updated existing user (Id: ${user.Id}) to 'admin' role.`);
-  } else {
-    const insertRes = await pool.request()
-      .input("name", sql.NVarChar(200), "Platform Administrator")
+  try {
+    const existingRes = await pool.request()
       .input("email", sql.NVarChar(320), normalizedEmail)
-      .input("passwordHash", sql.NVarChar(255), hash)
-      .input("role", sql.VarChar(20), "admin")
-      .query("INSERT INTO dbo.Users (Name, Email, PasswordHash, Role) OUTPUT INSERTED.Id, INSERTED.Name, INSERTED.Email, INSERTED.Role VALUES (@name, @email, @passwordHash, @role)");
-    user = insertRes.recordset[0];
-    console.log(`Created new admin user (Id: ${user.Id}).`);
+      .query("SELECT TOP (1) Id FROM dbo.Users WHERE Email = @email");
+
+    let created = false;
+    if (existingRes.recordset.length > 0) {
+      const userId = existingRes.recordset[0].Id;
+      const request = pool.request().input("id", sql.Int, userId);
+      if (password) {
+        const passwordHash = await bcrypt.hash(password, 12);
+        request.input("passwordHash", sql.NVarChar(255), passwordHash);
+        await request.query("UPDATE dbo.Users SET Role = 'admin', PasswordHash = @passwordHash WHERE Id = @id");
+      } else {
+        await request.query("UPDATE dbo.Users SET Role = 'admin' WHERE Id = @id");
+      }
+    } else {
+      if (!password) {
+        throw new Error("Set ADMIN_PASSWORD to create the admin account.");
+      }
+      const passwordHash = await bcrypt.hash(password, 12);
+      await pool.request()
+        .input("name", sql.NVarChar(200), "Platform Administrator")
+        .input("email", sql.NVarChar(320), normalizedEmail)
+        .input("passwordHash", sql.NVarChar(255), passwordHash)
+        .input("role", sql.VarChar(20), "admin")
+        .query("INSERT INTO dbo.Users (Name, Email, PasswordHash, Role) VALUES (@name, @email, @passwordHash, @role)");
+      created = true;
+    }
+
+    const verifyRes = await pool.request()
+      .input("email", sql.NVarChar(320), normalizedEmail)
+      .query("SELECT TOP (1) PasswordHash, Role FROM dbo.Users WHERE Email = @email");
+
+    const verified = verifyRes.recordset[0];
+    if (!verified || verified.Role !== "admin") {
+      throw new Error("Admin account verification failed.");
+    }
+    if (password && !(await bcrypt.compare(password, verified.PasswordHash))) {
+      throw new Error("Admin account password verification failed.");
+    }
+
+    console.log(`Admin account ${created ? "created" : "verified"} in dbo.Users; ${password ? "password hash stored" : "existing password retained"}.`);
+  } finally {
+    await pool.close();
   }
-
-  // Verification
-  const verifyRes = await pool.request()
-    .input("email", sql.NVarChar(320), normalizedEmail)
-    .query("SELECT TOP (1) Id, Name, Email, PasswordHash, Role FROM dbo.Users WHERE Email = @email");
-
-  const verified = verifyRes.recordset[0];
-  const passwordValid = await bcrypt.compare(password, verified.PasswordHash);
-
-  if (passwordValid && verified.Role === "admin") {
-    console.log("\n========================================================");
-    console.log("   ADMIN ACCOUNT VERIFIED & READY FOR LOGIN");
-    console.log("========================================================");
-    console.log(`Email/Username: ${verified.Email}`);
-    console.log(`Password:       ${password}`);
-    console.log(`Role:           ${verified.Role}`);
-    console.log("========================================================\n");
-  } else {
-    console.error("Verification failed! Role or password did not match.");
-    process.exit(1);
-  }
-
-  await sql.close();
 }
 
 main().catch((err) => {
   console.error("Admin seed failed:", err);
-  sql.close();
   process.exit(1);
 });

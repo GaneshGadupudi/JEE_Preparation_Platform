@@ -1,5 +1,9 @@
-import fs from "node:fs";
-import path from "node:path";
+const adminEmail = process.env.ADMIN_EMAIL?.trim();
+const adminPassword = process.env.ADMIN_PASSWORD;
+
+if (!adminEmail || !adminPassword) {
+  throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD in the environment before running this test.");
+}
 
 async function testHttpEndpoints() {
   console.log("=== TESTING LIVE HTTP ENDPOINTS AT http://localhost:3000 ===");
@@ -13,21 +17,20 @@ async function testHttpEndpoints() {
   }
 
   // 2. Admin Login
-  console.log("[2] Logging in as admin (admin@jeecompass.com)...");
+  console.log("[2] Logging in as configured admin...");
   const loginRes = await fetch("http://localhost:3000/api/auth/login", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      email: "admin@jeecompass.com",
-      password: "%R6jdv^qbq!3t46b",
+      email: adminEmail,
+      password: adminPassword,
     }),
   });
 
   console.log(`    Login Status: ${loginRes.status}`);
   const loginData = await loginRes.json();
-  console.log("    User:", loginData.user);
   if (!loginRes.ok || loginData.user?.role !== "admin") {
-    throw new Error(`Admin login failed: ${JSON.stringify(loginData)}`);
+    throw new Error(`Admin login failed: ${loginData.error || "configured account is not an admin"}`);
   }
 
   // Extract session cookie
@@ -53,7 +56,6 @@ async function testHttpEndpoints() {
 
   // 4. Register a new mentor via multipart/form-data
   console.log("[4] Submitting Mentor Registration via /api/mentor/register...");
-  const boundary = "----WebKitFormBoundary" + Math.random().toString(36).substring(2);
   const dummyResumePdf = "%PDF-1.4\n%Live HTTP automated test CV\n%%EOF";
   
   const testCandidateEmail = `mentor.candidate.${Date.now()}@example.com`;

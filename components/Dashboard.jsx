@@ -17,7 +17,6 @@ import { getMockTests } from "@/lib/mock";
 import PyqQuestionCard from "@/components/PyqQuestionCard";
 import StudyCircle from "@/components/StudyCircle";
 import AiTutor from "@/components/AiTutor";
-import MentorRequestButton from "@/components/mentor/MentorRequestButton";
 import RequestWrittenSolutionButton from "@/components/mentor/RequestWrittenSolutionButton";
 import StudentWrittenSolutions from "@/components/student/StudentWrittenSolutions";
 import {
@@ -79,16 +78,17 @@ function DashboardApp() {
   const [registered, setRegistered] = useState(false);
   const [mentorRequested, setMentorRequested] = useState(false);
   const [profile, setProfile] = useState({
-    name: "Ganesh",
-    email: "gadupudiganesh@gmail.com",
-    target: "JEE Main",
-    date: "2026-12-06",
-    hours: "4 hours",
-    stage: "Class 12",
-    exams: ["JEE Main", "JEE Advanced"],
-    strengths: ["Physics", "Chemistry"],
-    focus: ["Mathematics"],
+    name: "",
+    email: "",
+    target: "",
+    date: "",
+    hours: "",
+    stage: "",
+    exams: [],
+    strengths: [],
+    focus: [],
     goal: "",
+    goalPercentile: null,
   });
   const [profileMessage, setProfileMessage] = useState("");
   const [practiceIndex, setPracticeIndex] = useState(0);
@@ -143,13 +143,20 @@ function DashboardApp() {
         const user = authData.user;
         const preferencesResponse = await fetch("/api/preferences");
         const preferencesData = preferencesResponse.ok ? await preferencesResponse.json() : {};
-        const saved = preferencesData.preferences;
-        setProfile((current) => ({
-          ...current,
-          name: user?.name || user?.email?.split("@")[0] || "Student",
+        const saved = preferencesData.preferences || {};
+        setProfile({
+          name: user?.name || "",
           email: user?.email || "",
-          ...(saved || {}),
-        }));
+          target: saved.target || "",
+          date: saved.date || "",
+          hours: saved.hours || "",
+          stage: saved.stage || "",
+          exams: Array.isArray(saved.exams) ? saved.exams : [],
+          strengths: Array.isArray(saved.strengths) ? saved.strengths : [],
+          focus: Array.isArray(saved.focus) ? saved.focus : [],
+          goal: saved.goal || "",
+          goalPercentile: saved.goalPercentile ?? null,
+        });
         if (user) {
           await importLegacyStorage(contestKey); // one-time move of anything an older version kept in this browser
           const stateResponse = await fetch(`/api/me/state?today=${todayKey()}&contest=${contestKey}`);
@@ -240,12 +247,21 @@ function DashboardApp() {
   };
   const currentQuestion = questions[practiceIndex];
   const viewLabel = navItems.find(([id]) => id === view)?.[1] || "Dashboard";
-  const examDays = Math.max(0, Math.ceil((new Date(`${profile.date}T00:00:00`) - new Date()) / 86400000));
-  const examDateLabel = new Date(`${profile.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const examDate = profile.date ? new Date(`${profile.date}T00:00:00`) : null;
+  const hasExamDate = Boolean(examDate && Number.isFinite(examDate.getTime()));
+  const daysLeft = hasExamDate ? Math.max(0, Math.ceil((examDate - new Date()) / 86400000)) : null;
+  const examDays = daysLeft ?? "—";
+  const examDateLabel = hasExamDate ? examDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "not set";
+  const hasStudyPreferences = Boolean(profile.target && hasExamDate && profile.hours && profile.stage && profile.exams.length);
   const planSignature = [profile.date, profile.hours, profile.focus.join(), profile.strengths.join()].join("|");
   // Build today's plan once per day (or when the exam date / hours / subject preferences change), then keep it stable.
   useEffect(() => {
     if (!loaded) return;
+    if (!hasStudyPreferences) {
+      setPlanTasks([]);
+      setActiveTaskId(null);
+      return;
+    }
     const today = todayKey();
     const saved = serverPlan;
     if (saved && saved.date === today && saved.signature === planSignature) { setPlanTasks(saved.tasks); return; }
@@ -257,10 +273,10 @@ function DashboardApp() {
     setServerPlan(plan);
     setPlanTasks(tasks);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, planSignature]);
+  }, [loaded, planSignature, hasStudyPreferences]);
   const planDone = planTasks.filter((task) => completed.includes(task.id)).length;
   const planTotal = planTasks.length || 1;
-  const mode = planMode(examDays);
+  const mode = daysLeft === null ? null : planMode(daysLeft);
   const stats = summarize({ answers, done: doneLog, timeLog, mockHistory: histories.mock, hoursPerDay: profile.hours, dailySetSize: questions.length });
 
   const mockPapers = getMockTests();
@@ -349,6 +365,8 @@ function DashboardApp() {
   const taskMeta = (task) => task.type === "chapter" ? `${task.subject} · ${weightLabel(task.weight)} · ${task.minutes} min` : task.type === "mistakes" ? `Revision · Mistake-book review · ${task.minutes} min` : `Study routine · Your daily commitment · ${task.minutes} min`;
   const plan = activePlanTask
     ? <StudyTask key={activePlanTask.id} task={activePlanTask} nextTitle={planTasks[planTasks.indexOf(activePlanTask) + 1]?.title} onBack={() => setActiveTaskId(null)} onAnswer={(a) => logAnswers([{ d: dayKey(), src: "plan", s: a.subject, c: a.chapter, q: a.text, ok: a.correct }])} onWrong={addMistake} onReason={setMistakeReasonFor} onComplete={(result) => finishTask(activePlanTask, result)} />
+    : !hasStudyPreferences
+      ? <Card className="max-w-2xl"><h1 className="text-xl font-extrabold text-[#27314c]">Complete your profile to build a study plan</h1><p className="mt-2 text-sm text-[#73809b]">Your plan uses the exam and study preferences saved to your account.</p><Button className="mt-4" onClick={() => go("profile")}>Set my preferences</Button></Card>
     : <div className="space-y-5"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">PLAN YOUR PREPARATION</p><h1 className="text-3xl font-extrabold text-[#18223c]">Today&apos;s study plan</h1><p className="mt-2 text-sm text-[#73809b]">A clear, manageable next step, planned around your {profile.hours} available study hours.</p></div><span className="text-xs text-[#8994aa]">{todayLabel}</span></div><Card className="border-[#dcd8fb] bg-gradient-to-r from-[#f4f1ff] to-white"><p className="text-sm text-[#59647d]"><strong>{examDays} days to your exam · {mode.label}.</strong> {mode.note}</p></Card><Card><div className="mb-4 flex justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">DAILY TASKS</p><h2 className="mt-1 text-lg font-extrabold text-[#27314c]">Focus for today</h2></div><span className="text-xs text-[#8994aa]">{planTasks.length} tasks</span></div>{planTasks.map((task, index) => { const unlocked = index === 0 || completed.includes(planTasks[index - 1].id); const done = completed.includes(task.id); const score = scores[task.id]; return <div key={task.id} className="flex flex-wrap items-center gap-x-3 gap-y-3 border-t border-[#edf0f5] py-4">{task.type === "chapter" ? <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-md border ${done ? "border-[#9ad7c9] bg-[#ddf6ed] text-[#2c967b]" : "border-[#cdd4e2] bg-white text-transparent"}`}><Check size={12} /></span> : <input type="checkbox" checked={done} disabled={!unlocked} onChange={() => toggleTask(task.id)} className="mt-1 h-5 w-5 shrink-0 accent-[#7564ed] disabled:opacity-50" aria-label={`${done ? "Complete" : "Not started"}: ${task.title}`} />}<span className={`min-w-0 flex-1 basis-[calc(100%-2rem)] text-sm font-bold sm:basis-0 ${done ? "text-[#2c967b] line-through" : "text-[#46516c]"}`}>{task.title}<small className="mt-1 block break-words text-[10px] font-normal leading-4 text-[#8994aa]">{taskMeta(task)}</small></span><div className="flex w-full items-center justify-between gap-3 pl-8 sm:w-auto sm:pl-0"><span className={`text-[10px] leading-4 sm:w-44 sm:text-right ${unlocked ? "text-[#8994aa]" : "text-[#aeb5c2]"}`}>{done ? (score?.total ? `Completed · ${score.correct}/${score.total} correct` : "Completed") : unlocked ? "Not started" : "Complete previous task to unlock"}</span><span className="flex w-28 shrink-0 justify-end">{task.type === "chapter" && <button disabled={!unlocked} onClick={() => setActiveTaskId(task.id)} className="w-24 rounded-lg bg-[#f0edff] px-3 py-2 text-center text-xs font-extrabold text-[#5e4bc1] hover:bg-[#e5e0ff] disabled:cursor-not-allowed disabled:opacity-40">{done ? "Review" : "Start"}</button>}{task.type === "mistakes" && unlocked && <button onClick={() => go("mistakes")} className="w-24 rounded-lg bg-[#f0edff] px-3 py-2 text-center text-xs font-extrabold text-[#5e4bc1] hover:bg-[#e5e0ff]">Open book</button>}</span></div></div>; })}<div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#7564ed]" style={{ width: `${Math.round((planDone / planTotal) * 100)}%` }} /></div><p className="mt-2 text-right text-[10px] text-[#8994aa]">{planDone} of {planTotal} complete</p></Card><Card className="max-w-2xl border-[#dcd8fb] bg-gradient-to-r from-[#f4f1ff] to-white"><p className="text-sm text-[#59647d]"><strong>Make the plan yours.</strong> Your exam date, available hours and strong or weak subjects help shape what you work on next.</p><button onClick={() => go("profile")} className="mt-3 text-xs font-extrabold text-[#6958d2]">Edit preferences →</button></Card></div>;
 
   const aiTutorBlock = (
@@ -356,7 +374,7 @@ function DashboardApp() {
       <div>
         <p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">INTERACTIVE DOUBT ASSISTANT</p>
         <h1 className="text-3xl font-extrabold text-[#18223c]">AI Tutor</h1>
-        <p className="mt-2 text-sm text-[#73809b]">Ask questions, get step-by-step concept walkthroughs, or request 1-on-1 video mentorship.</p>
+        <p className="mt-2 text-sm text-[#73809b]">Ask questions, get step-by-step concept walkthroughs, or request a handwritten solution.</p>
       </div>
       <Card className="max-w-3xl bg-gradient-to-b from-[#f4f1ff] to-white">
         <AiTutor
@@ -371,12 +389,7 @@ function DashboardApp() {
           }}
         >
           <div className="mt-5 border-t border-[#e6e1f7] pt-4">
-            <p className="text-xs font-bold text-[#59647d] mb-2">Still unclear? Connect with a mentor</p>
-            <MentorRequestButton
-              question={currentQuestion?.text || ""}
-              subject={currentQuestion?.subject || ""}
-              chapter={currentQuestion?.chapter || ""}
-            />
+            <p className="text-xs font-bold text-[#59647d] mb-2">Still unclear?</p>
             <RequestWrittenSolutionButton
               question={currentQuestion?.text || ""}
               subject={currentQuestion?.subject || ""}
@@ -391,9 +404,120 @@ function DashboardApp() {
       </Card>
     </div>
   );
-  const practice = <div className="space-y-5"><div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">BUILD YOUR DAILY HABIT</p><h1 className="text-3xl font-extrabold text-[#18223c]">Daily practice</h1><p className="mt-2 text-sm text-[#73809b]">Answer, understand your mistake, and keep your revision list current.</p></div><div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]"><Card><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-extrabold text-[#7564ed]">{currentQuestion.subject.toUpperCase()}</span><span className="text-xs text-[#8994aa]">Question {practiceIndex + 1} of {questions.length}</span></div><p className="mt-4 text-xs font-bold text-[#7564ed]">{currentQuestion.chapter}</p><h2 className="mt-3 text-xl font-extrabold leading-8 text-[#25304b]">{currentQuestion.text}</h2><div className="mt-6 grid gap-3 sm:grid-cols-2">{currentQuestion.options.map((option, index) => <button key={option} onClick={() => choosePracticeAnswer(index)} className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${practiceAnswer === index ? "border-[#8273df] bg-[#f1efff]" : "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]"}`}>{String.fromCharCode(65 + index)}. {option}</button>)}</div>{practiceAnswer !== null && <div className={`mt-5 rounded-xl p-4 text-sm leading-6 ${practiceAnswer === currentQuestion.answer ? "bg-[#e4f8f5] text-[#247b70]" : "bg-[#fff1f1] text-[#a34e5c]"}`}>{practiceAnswer === currentQuestion.answer ? "Correct! Great work." : <><div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center"><span className="min-w-0 break-words">Added to your mistake book. Tell us what went wrong so we can target it.</span><div className="relative w-full min-w-0 sm:w-auto sm:max-w-[15rem]"><button type="button" aria-expanded={mistakeReasonOpen} onClick={() => setMistakeReasonOpen((open) => !open)} className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#efc3c3] bg-white p-2 text-left text-xs text-[#59647d]"><span className="min-w-0 truncate">{mistakeReason || "Why was it wrong?"}</span><ChevronRight size={14} className={`shrink-0 transition-transform ${mistakeReasonOpen ? "rotate-90" : ""}`} /></button>{mistakeReasonOpen && <div role="listbox" className="mt-1 w-full overflow-hidden rounded-lg border border-[#efc3c3] bg-white shadow-lg">{mistakeReasons.map((reason) => <button key={reason} type="button" role="option" aria-selected={mistakeReason === reason} onClick={() => { setMistakeReason(reason); setMistakeReasonOpen(false); setMistakeReasonFor(currentQuestion.text, reason); }} className="block w-full px-3 py-2 text-left text-xs text-[#59647d] hover:bg-[#f5f2ff]">{reason}</button>)}</div>}</div></div></>}</div>}<div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-5"><span className="text-xs text-[#8994aa]">{practiceAnswer === null ? "Choose an answer to continue" : practiceAnswer === currentQuestion.answer ? "Answer checked" : "Tell us why it was wrong to continue"}</span><Button disabled={practiceAnswer === null || practiceIndex === questions.length - 1 || (practiceAnswer !== currentQuestion.answer && !mistakeReason)} onClick={nextPracticeQuestion} className="w-full sm:w-auto">{practiceIndex === questions.length - 1 ? "Practice complete" : "Next question"} <ChevronRight size={16} /></Button></div></Card><Card className="h-fit bg-gradient-to-b from-[#f4f1ff] to-white"><AiTutor key={currentQuestion.text} answered={practiceAnswer !== null} context={{ subject: currentQuestion.subject, chapter: currentQuestion.chapter, text: currentQuestion.text, options: currentQuestion.options, answer: practiceAnswer !== null ? currentQuestion.answer : undefined }}><div className="mt-4 border-t border-[#e6e1f7] pt-4"><p className="text-xs font-bold text-[#59647d] mb-2">Still unclear?</p><MentorRequestButton question={currentQuestion?.text || ""} subject={currentQuestion?.subject || ""} chapter={currentQuestion?.chapter || ""} /><RequestWrittenSolutionButton question={currentQuestion?.text || ""} subject={currentQuestion?.subject || ""} chapter={currentQuestion?.chapter || ""} options={currentQuestion?.options || []} writtenSolutions={writtenSolutions} onSolutionRequested={(newReq) => setWrittenSolutions((prev) => [newReq, ...prev])} onViewSolutions={() => go("mentor-solutions")} /></div></AiTutor></Card></div></div>;
+  const practice = (
+    <div className="space-y-5">
+      <div>
+        <p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">BUILD YOUR DAILY HABIT</p>
+        <h1 className="text-3xl font-extrabold text-[#18223c]">Daily practice</h1>
+        <p className="mt-2 text-sm text-[#73809b]">Answer, understand your mistake, and keep your revision list current.</p>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-[#7564ed]">{currentQuestion.subject.toUpperCase()}</span>
+            <span className="text-xs text-[#8994aa]">Question {practiceIndex + 1} of {questions.length}</span>
+          </div>
+          <p className="mt-4 text-xs font-bold text-[#7564ed]">{currentQuestion.chapter}</p>
+          <h2 className="mt-3 text-xl font-extrabold leading-8 text-[#25304b]">{currentQuestion.text}</h2>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            {currentQuestion.options.map((option, index) => (
+              <button
+                key={option}
+                onClick={() => choosePracticeAnswer(index)}
+                className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${practiceAnswer === index ? "border-[#8273df] bg-[#f1efff]" : "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]"}`}
+              >
+                {String.fromCharCode(65 + index)}. {option}
+              </button>
+            ))}
+          </div>
+          {practiceAnswer !== null && (
+            <div className={`mt-5 rounded-xl p-4 text-sm leading-6 ${practiceAnswer === currentQuestion.answer ? "bg-[#e4f8f5] text-[#247b70]" : "bg-[#fff1f1] text-[#a34e5c]"}`}>
+              {practiceAnswer === currentQuestion.answer ? (
+                "Correct! Great work."
+              ) : (
+                <>
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+                    <span className="min-w-0 break-words">Added to your mistake book. Tell us what went wrong so we can target it.</span>
+                    <div className="relative w-full min-w-0 sm:w-auto sm:max-w-[15rem]">
+                      <button
+                        type="button"
+                        aria-expanded={mistakeReasonOpen}
+                        onClick={() => setMistakeReasonOpen((open) => !open)}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[#efc3c3] bg-white p-2 text-left text-xs text-[#59647d]"
+                      >
+                        <span className="min-w-0 truncate">{mistakeReason || "Why was it wrong?"}</span>
+                        <ChevronRight size={14} className={`shrink-0 transition-transform ${mistakeReasonOpen ? "rotate-90" : ""}`} />
+                      </button>
+                      {mistakeReasonOpen && (
+                        <div role="listbox" className="mt-1 w-full overflow-hidden rounded-lg border border-[#efc3c3] bg-white shadow-lg">
+                          {mistakeReasons.map((reason) => (
+                            <button
+                              key={reason}
+                              type="button"
+                              role="option"
+                              aria-selected={mistakeReason === reason}
+                              onClick={() => {
+                                setMistakeReason(reason);
+                                setMistakeReasonOpen(false);
+                                setMistakeReasonFor(currentQuestion.text, reason);
+                              }}
+                              className="block w-full px-3 py-2 text-left text-xs text-[#59647d] hover:bg-[#f5f2ff]"
+                            >
+                              {reason}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-5">
+            <span className="text-xs text-[#8994aa]">
+              {practiceAnswer === null ? "Choose an answer to continue" : practiceAnswer === currentQuestion.answer ? "Answer checked" : "Tell us why it was wrong to continue"}
+            </span>
+            <Button
+              disabled={practiceAnswer === null || practiceIndex === questions.length - 1 || (practiceAnswer !== currentQuestion.answer && !mistakeReason)}
+              onClick={nextPracticeQuestion}
+              className="w-full sm:w-auto"
+            >
+              {practiceIndex === questions.length - 1 ? "Practice complete" : "Next question"} <ChevronRight size={16} />
+            </Button>
+          </div>
+        </Card>
+        <Card className="h-fit bg-gradient-to-b from-[#f4f1ff] to-white">
+          <AiTutor
+            key={currentQuestion.text}
+            answered={practiceAnswer !== null}
+            context={{
+              subject: currentQuestion.subject,
+              chapter: currentQuestion.chapter,
+              text: currentQuestion.text,
+              options: currentQuestion.options,
+              answer: practiceAnswer !== null ? currentQuestion.answer : undefined,
+            }}
+          >
+            <div className="mt-4 border-t border-[#e6e1f7] pt-4">
+              <p className="text-xs font-bold text-[#59647d] mb-2">Still unclear?</p>
+              <RequestWrittenSolutionButton
+                question={currentQuestion?.text || ""}
+                subject={currentQuestion?.subject || ""}
+                chapter={currentQuestion?.chapter || ""}
+                options={currentQuestion?.options || []}
+                writtenSolutions={writtenSolutions}
+                onSolutionRequested={(newReq) => setWrittenSolutions((prev) => [newReq, ...prev])}
+                onViewSolutions={() => go("mentor-solutions")}
+              />
+            </div>
+          </AiTutor>
+        </Card>
+      </div>
+    </div>
+  );
 
-  const mockTests = <MockTests daysLeft={examDays} ready={loaded} history={histories.mock} activeSession={activeTests.mock} onHistory={(next) => setHistories((current) => ({ ...current, mock: next }))} onActive={(next) => setActiveTests((current) => ({ ...current, mock: next }))} onAddMistakes={addMistakes} onFinish={logTest} onReason={setMistakeReasonFor} onExit={() => go("overview")} />;
+  const mockTests = <MockTests daysLeft={daysLeft} ready={loaded} history={histories.mock} activeSession={activeTests.mock} onHistory={(next) => setHistories((current) => ({ ...current, mock: next }))} onActive={(next) => setActiveTests((current) => ({ ...current, mock: next }))} onAddMistakes={addMistakes} onFinish={logTest} onReason={setMistakeReasonFor} onExit={() => go("overview")} />;
 
 
   const challenge = <WeeklyChallenge ready={loaded} history={histories.contest} activeSession={activeTests.contest} onHistory={(next) => setHistories((current) => ({ ...current, contest: next }))} onActive={(next) => setActiveTests((current) => ({ ...current, contest: next }))} onFinish={logTest} registered={registered} setRegistered={(value) => { setRegistered(value); api("PUT", "/api/me/contest-registration", { contestKey, registered: value }); }} onAddMistakes={addMistakes} onReason={setMistakeReasonFor} onExit={() => go("overview")} />;
@@ -587,6 +711,7 @@ function DashboardApp() {
       <div className="mt-7 grid gap-5 sm:grid-cols-2">
         <label className="text-xs font-semibold text-[#46516b]">Target examination
           <select value={profile.target} onChange={(event) => setProfile({ ...profile, target: event.target.value })} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal">
+            <option value="">Choose a target exam</option>
             {["JEE Main", "JEE Advanced", "EAMCET"].map((option) => <option key={option}>{option}</option>)}
           </select>
         </label>
@@ -600,11 +725,13 @@ function DashboardApp() {
         </label>
         <label className="text-xs font-semibold text-[#46516b]">Preparation stage
           <select value={profile.stage} onChange={(event) => setProfile({ ...profile, stage: event.target.value })} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal">
+            <option value="">Choose your stage</option>
             {["Class 11", "Class 12", "Dropper", "Other"].map((option) => <option key={option}>{option}</option>)}
           </select>
         </label>
         <label className="text-xs font-semibold text-[#46516b]">Study hours available per day
           <select value={profile.hours} onChange={(event) => setProfile({ ...profile, hours: event.target.value })} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal">
+            <option value="">Choose study hours</option>
             {["2 hours", "4 hours", "6+ hours"].map((option) => <option key={option}>{option}</option>)}
           </select>
         </label>
@@ -732,6 +859,7 @@ function DashboardApp() {
       </nav>
       <div className="mx-auto min-w-0 max-w-[1180px] px-4 py-6 sm:px-5 lg:mx-0 lg:max-w-none lg:px-8 lg:py-7">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-[#7c879e]">Your focused preparation workspace</p><span className="rounded-full bg-[#f0edff] px-3 py-1 text-xs font-bold text-[#6553c4]">{viewLabel}</span></div>
+        {loaded && !hasStudyPreferences && view !== "profile" && view !== "study-plan" && <Card className="mb-5 flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-[#59647d]">Add your exam and study preferences to personalize your study plan.</p><Button variant="soft" onClick={() => go("profile")}>Complete profile</Button></Card>}
         {content}
       </div>
     </main>

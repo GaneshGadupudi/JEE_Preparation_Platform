@@ -211,7 +211,7 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
                 <h2 style="color: #247b70; margin-top: 4px; margin-bottom: 14px;">🎉 Application Accepted!</h2>
                 <p>Dear <strong>${current.FullName}</strong>,</p>
                 <p>We are thrilled to inform you that your mentor application <strong>(${current.ApplicationId})</strong> has been approved by the academic committee!</p>
-                <p>You can now access the <strong>Mentor Desk</strong> to conduct 1-on-1 video doubt sessions and provide handwritten step-by-step solutions to JEE aspirants.</p>
+                <p>You can now access the <strong>Mentor Desk</strong> to accept written-solution requests and provide handwritten step-by-step solutions to JEE aspirants.</p>
                 
                 <div style="background: white; border: 1px solid #a7f3d0; padding: 18px; border-radius: 12px; margin: 20px 0; text-align: center;">
                   <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: 600; color: #46516b;">Your Mentor Login ID:</p>
