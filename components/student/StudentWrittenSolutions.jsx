@@ -19,6 +19,7 @@ import {
   ChevronRight,
   BookOpen,
 } from "lucide-react";
+import QuestionRichText from "@/components/QuestionRichText";
 
 export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdated = null }) {
   const [solutions, setSolutions] = useState([]);
@@ -346,8 +347,8 @@ export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdate
                     {/* Original question */}
                     <div className="rounded-xl bg-[#f8fafc] p-3.5 border border-[#e9eef5]">
                       <p className="text-[11px] font-bold text-[#64748b] mb-1">Your Question:</p>
-                      <p className="text-xs sm:text-sm font-semibold text-[#1e293b] leading-relaxed">
-                        {sol.questionText}
+                      <p className="whitespace-pre-wrap text-xs sm:text-sm font-semibold text-[#1e293b] leading-relaxed">
+                        <QuestionRichText>{sol.questionText}</QuestionRichText>
                       </p>
                       {sol.hasQuestionImage && (
                         <div className="mt-2">
@@ -477,8 +478,8 @@ export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdate
                       <p className="text-xs font-semibold text-[#73809b]">{req.chapter}</p>
                     )}
 
-                    <p className="line-clamp-4 text-xs sm:text-sm font-semibold text-[#1e293b]">
-                      {req.questionText}
+                    <p className="line-clamp-4 whitespace-pre-wrap text-xs sm:text-sm font-semibold text-[#1e293b]">
+                      <QuestionRichText>{req.questionText}</QuestionRichText>
                     </p>
 
                     {req.hasQuestionImage && (

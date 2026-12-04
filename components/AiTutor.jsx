@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BrainCircuit, Send, Sparkles } from "lucide-react";
+import QuestionRichText from "@/components/QuestionRichText";
 
 // AI tutor for the practice question on screen. Sends the whole conversation to /api/tutor so follow-up questions work.
 // `context` is the current question (the correct option is only included once the student has answered).
@@ -9,9 +10,9 @@ import { BrainCircuit, Send, Sparkles } from "lucide-react";
 
 function inline(text, keyBase) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean).map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) return <strong key={`${keyBase}-${index}`}>{part.slice(2, -2)}</strong>;
+    if (part.startsWith("**") && part.endsWith("**")) return <strong key={`${keyBase}-${index}`}><QuestionRichText>{part.slice(2, -2)}</QuestionRichText></strong>;
     if (part.startsWith("`") && part.endsWith("`")) return <code key={`${keyBase}-${index}`} className="rounded bg-[#efeafc] px-1 py-0.5 text-[0.85em]">{part.slice(1, -1)}</code>;
-    return part;
+    return <QuestionRichText key={`${keyBase}-${index}`}>{part}</QuestionRichText>;
   });
 }
 
@@ -87,7 +88,7 @@ export default function AiTutor({ context, answered, children }) {
 
     {messages.length > 0 && <div className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1" aria-live="polite">
       {messages.map((message, index) => message.role === "user"
-        ? <div key={index} className="ml-6 rounded-2xl rounded-br-md bg-[#7564ed] px-3 py-2 text-sm leading-6 text-white [overflow-wrap:anywhere]">{message.text}</div>
+        ? <div key={index} className="ml-6 rounded-2xl rounded-br-md bg-[#7564ed] px-3 py-2 text-sm leading-6 text-white [overflow-wrap:anywhere]"><QuestionRichText>{message.text}</QuestionRichText></div>
         : <div key={index} className="mr-2 rounded-2xl rounded-bl-md border border-[#e6e1f7] bg-white px-3 py-2.5"><Reply text={message.text} /></div>)}
       {loading && <div className="mr-2 rounded-2xl rounded-bl-md border border-[#e6e1f7] bg-white px-3 py-2.5 text-sm text-[#8994aa]" role="status">Tutor is thinking…</div>}
       <div ref={endRef} />

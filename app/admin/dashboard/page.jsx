@@ -212,7 +212,11 @@ export default function AdminDashboardPage() {
         throw new Error(data.error || "Failed to update application.");
       }
 
-      setFeedback({ type: "success", message: successMsg || "Application updated successfully." });
+      setFeedback(
+        data.emailWarning
+          ? { type: "error", message: data.emailWarning }
+          : { type: "success", message: successMsg || "Application updated successfully." }
+      );
 
       if (data.application) {
         setApplications((prev) =>
@@ -256,6 +260,31 @@ export default function AdminDashboardPage() {
       `Accepted! ${app.fullName} is now an approved Mentor.`
     );
     if (ok && isDetailOpen) setIsDetailOpen(false);
+  };
+
+  const handleResendActivation = async (app) => {
+    setActionBusy(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/admin/mentor-applications/${app.id}/resend-activation`, {
+        method: "POST",
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to resend activation email.");
+      }
+
+      setFeedback({
+        type: "success",
+        message: `Activation email sent to ${app.email}.`,
+      });
+      setIsDetailOpen(false);
+    } catch (error) {
+      setFeedback({ type: "error", message: error.message || "Failed to resend activation email." });
+      setIsDetailOpen(false);
+    } finally {
+      setActionBusy(false);
+    }
   };
 
   const handleDecline = async (app) => {
@@ -612,6 +641,7 @@ export default function AdminDashboardPage() {
             openInterviewModal(selectedApp);
           }}
           onAccept={() => handleAccept(selectedApp)}
+          onResendActivation={() => handleResendActivation(selectedApp)}
           onDecline={() => handleDecline(selectedApp)}
           adminNotesDraft={adminNotesDraft}
           setAdminNotesDraft={setAdminNotesDraft}
@@ -820,6 +850,7 @@ function ApplicationDetailModal({
   onMoveToReview,
   onOpenInterview,
   onAccept,
+  onResendActivation,
   onDecline,
   adminNotesDraft,
   setAdminNotesDraft,
@@ -1092,6 +1123,17 @@ function ApplicationDetailModal({
           </div>
 
           <div className="flex items-center gap-2">
+            {app.status === "Accepted" && (
+              <button
+                onClick={onResendActivation}
+                disabled={actionBusy}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-600 hover:text-white transition-all disabled:opacity-50"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                Resend Activation Email
+              </button>
+            )}
+
             {app.status !== "Declined" && (
               <button
                 onClick={onDecline}

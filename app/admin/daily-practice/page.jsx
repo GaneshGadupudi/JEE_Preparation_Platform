@@ -1,0 +1,316 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import AdminHeader from "@/components/AdminHeader";
+import QuestionRichText from "@/components/QuestionRichText";
+
+const STATUSES = ["PendingReview", "Approved", "Published", "Rejected"];
+const STATUS_LABELS = { PendingReview: "Pending review", Approved: "Approved", Published: "Published", Rejected: "Rejected" };
+const MAX_GENERATION_COUNT = 10;
+const field = "mt-1 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-2.5 text-sm";
+const label = "block text-xs font-bold text-[#46516b]";
+const button = "rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50";
+
+export default function AdminDailyPracticePage() {
+  const [access, setAccess] = useState("loading");
+  const [status, setStatus] = useState("PendingReview");
+  const [data, setData] = useState({ questions: [], counts: {}, taxonomy: [], subtopics: [], total: 0 });
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState(null);
+  const editorRef = useRef(null);
+  const [topicId, setTopicId] = useState("");
+  const [subtopic, setSubtopic] = useState("");
+  const [count, setCount] = useState("5");
+  const [difficulty, setDifficulty] = useState("any");
+  const [targetExam, setTargetExam] = useState("JEE Main");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState(null);
+  const countValue = /^\d+$/.test(count) ? Number(count) : NaN;
+  const countError = !Number.isSafeInteger(countValue) || countValue < 1 || countValue > MAX_GENERATION_COUNT
+    ? `Enter a positive whole number from 1 to ${MAX_GENERATION_COUNT}.`
+    : "";
+
+  const load = useCallback(async (nextStatus) => {
+    const response = await fetch(`/api/admin/daily-practice?status=${nextStatus}&page=${page}`);
+    if (response.status === 401 || response.status === 403) {
+      setAccess("denied");
+      return;
+    }
+    const result = await response.json();
+    if (!response.ok) {
+      setMessage({ error: true, text: result.error || "Unable to load questions." });
+      return;
+    }
+    setData(result);
+    setAccess("ok");
+  }, [page]);
+
+  useEffect(() => { load(status); }, [load, status, page]);
+  useEffect(() => {
+    if (editing?.id != null) editorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [editing?.id]);
+
+  const topics = useMemo(() => data.taxonomy.flatMap((subject) =>
+    subject.chapters.flatMap((chapter) => chapter.topics.map((topic) => ({
+      ...topic,
+      subject: subject.name,
+      category: chapter.category,
+      chapter: chapter.name,
+      label: `${subject.name} › ${chapter.category} › ${chapter.name} › ${topic.name}`,
+    })))), [data.taxonomy]);
+
+  async function runAction(url, method, body, successText) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage({ error: true, text: [result.error, ...(result.problems || [])].join(" • ") });
+      } else {
+        setEditing(null);
+        setMessage({ text: successText });
+        await load(status);
+      }
+    } catch {
+      setMessage({ error: true, text: "Request failed. Please try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publishApproved() {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/daily-practice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "publish-approved" }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage({ error: true, text: result.error || "Unable to publish approved questions." });
+      } else {
+        setEditing(null);
+        setMessage({ text: `${result.publishedCount} approved question${result.publishedCount === 1 ? "" : "s"} published.` });
+        await load(status);
+      }
+    } catch {
+      setMessage({ error: true, text: "Request failed. Please try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function generate() {
+    if (!topicId) return setMessage({ error: true, text: "Choose a topic first." });
+    if (countError) return setMessage({ error: true, text: countError });
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch("/api/admin/daily-practice/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topicId: Number(topicId),
+          subtopic,
+          count: countValue,
+          difficulty: difficulty === "any" ? null : Number(difficulty),
+          targetExam,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage({ error: true, text: result.error || "Question generation failed." });
+        return;
+      }
+      setMessage({ text: `${result.generated} question${result.generated === 1 ? "" : "s"} generated as pending review.` });
+      setPage(1);
+      setStatus("PendingReview");
+      await load("PendingReview");
+    } catch {
+      setMessage({ error: true, text: "Question generation request failed." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (access === "loading") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] text-sm text-[#73809b]">Loading...</main>;
+  if (access === "denied") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] p-6"><section className="max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-8 text-center"><h1 className="text-2xl font-extrabold text-[#18223c]">Admin only</h1><p className="mt-3 text-sm text-[#73809b]">Log in with the admin account to manage Daily Practice questions.</p><Link href="/login" className="mt-6 inline-flex rounded-xl bg-[#6366f1] px-5 py-3 text-sm font-bold text-white">Go to login</Link></section></main>;
+
+  return (
+    <div className="min-h-screen bg-[#f7f8fc] antialiased">
+      <AdminHeader currentTab="daily-practice" />
+      <main className="p-4 sm:p-8">
+        <div className="mx-auto max-w-5xl space-y-5">
+          <div>
+            <p className="text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">AI QUESTION BANK</p>
+            <h1 className="text-3xl font-extrabold text-[#18223c]">Daily Practice review</h1>
+            <p className="mt-1 text-sm text-[#73809b]">Generated questions stay private until an admin reviews, approves, and publishes them. PYQs are managed separately.</p>
+          </div>
+
+          <section className="space-y-4 rounded-2xl border border-[#dcd8fb] bg-white p-5">
+            <h2 className="text-lg font-extrabold text-[#18223c]">Generate questions</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={label}>Curriculum topic
+                <select className={field} value={topicId} onChange={(event) => { setTopicId(event.target.value); setSubtopic(""); }}>
+                  <option value="">Select a topic</option>
+                  {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.label}</option>)}
+                </select>
+              </label>
+              <label className={label}>Subtopic (optional)
+                <input className={field} list="generation-subtopics" maxLength={150} value={subtopic} onChange={(event) => setSubtopic(event.target.value)} placeholder="e.g. Kirchhoff's laws" />
+                <datalist id="generation-subtopics">{data.subtopics.filter((item) => item.topicId === Number(topicId)).map((item) => <option key={item.id} value={item.name} />)}</datalist>
+              </label>
+              <label className={label}>Number of questions
+                <input className={field} type="number" inputMode="numeric" min="1" max={MAX_GENERATION_COUNT} step="1"
+                  value={count} onChange={(event) => setCount(event.target.value)} aria-invalid={Boolean(countError)}
+                  aria-describedby="generation-count-help" />
+                <span id="generation-count-help" className={`mt-1 block text-xs ${countError ? "text-[#bd4a5a]" : "text-[#73809b]"}`}>
+                  {countError || `Enter any whole number from 1 to ${MAX_GENERATION_COUNT}.`}
+                </span>
+              </label>
+              <label className={label}>Difficulty
+                <select className={field} value={difficulty} onChange={(event) => setDifficulty(event.target.value)}>
+                  <option value="any">Mixed</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option>
+                </select>
+              </label>
+              <label className={label}>Target exam
+                <select className={field} value={targetExam} onChange={(event) => setTargetExam(event.target.value)}>
+                  <option>JEE Main</option><option>JEE Advanced</option>
+                </select>
+              </label>
+            </div>
+            <button disabled={busy || !topicId || Boolean(countError)} className={`${button} bg-[#6366f1] text-white`} onClick={generate}>{busy ? "Working..." : "Generate as pending review"}</button>
+          </section>
+
+          {message && <p role="status" className={`rounded-xl p-3 text-sm ${message.error ? "bg-[#fff0f2] text-[#bd4a5a]" : "bg-[#e9f8f1] text-[#287e65]"}`}>{message.text}</p>}
+
+          <div className="flex flex-wrap gap-2">
+            {STATUSES.map((item) => <button key={item} onClick={() => { setEditing(null); setPage(1); setStatus(item); }} className={`${button} ${status === item ? "bg-[#18223c] text-white" : "border border-[#dfe5ef] bg-white text-[#46516b]"}`}>{STATUS_LABELS[item]} ({data.counts[item] || 0})</button>)}
+          </div>
+          {status === "Approved" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c9e8dc] bg-[#f0faf5] p-4">
+              <p className="text-sm text-[#46516b]">{data.counts.Approved || 0} approved question{data.counts.Approved === 1 ? "" : "s"} ready to publish.</p>
+              <button
+                disabled={busy || !data.counts.Approved}
+                className={`${button} bg-[#287e65] text-white`}
+                onClick={publishApproved}
+              >
+                {busy ? "Publishing..." : "Publish all approved"}
+              </button>
+            </div>
+          )}
+
+          {editing && (
+            <div ref={editorRef}>
+              <QuestionEditor
+                key={editing.id}
+                question={editing}
+                topics={topics}
+                subtopics={data.subtopics}
+                busy={busy}
+                onCancel={() => setEditing(null)}
+                onSave={(question) => runAction(`/api/admin/daily-practice/${question.id}`, "PUT", { question }, "Saved as pending review.")}
+              />
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {data.questions.map((question) => (
+              <article key={question.id} className="space-y-3 rounded-2xl border border-[#e4e8f1] bg-white p-5">
+                <div className="flex flex-wrap gap-2 text-[11px] font-bold text-[#6958d2]">
+                  <span className="rounded-full bg-[#f0edff] px-2.5 py-1">{question.subject} › {question.category ? `${question.category} › ` : ""}{question.chapter} › {question.topic}{question.subtopic ? ` › ${question.subtopic}` : ""}</span>
+                  <span className="rounded-full bg-[#f0edff] px-2.5 py-1">{["", "Easy", "Medium", "Hard"][question.difficulty]}</span>
+                  {question.targetExam && <span className="rounded-full bg-[#f0edff] px-2.5 py-1">{question.targetExam}</span>}
+                </div>
+                <p className="whitespace-pre-wrap text-sm font-semibold text-[#18223c]"><QuestionRichText>{question.text}</QuestionRichText></p>
+                <ol className="grid gap-2 text-sm sm:grid-cols-2">
+                  {question.options.map((option, index) => <li key={index} className={option.isCorrect ? "font-bold text-[#287e65]" : "text-[#46516b]"}>
+                    {String.fromCharCode(65 + index)}. <QuestionRichText>{option.text}</QuestionRichText>{option.isCorrect ? " ✓" : ""}
+                    {option.explanation && <small className="mt-1 block whitespace-pre-wrap font-normal text-[#73809b]"><QuestionRichText>{option.explanation}</QuestionRichText></small>}
+                  </li>)}
+                </ol>
+                <p className="whitespace-pre-wrap rounded-xl bg-[#f7f8fc] p-3 text-sm leading-6 text-[#46516b]"><strong>Correct explanation:</strong> <QuestionRichText>{question.explanation}</QuestionRichText></p>
+                <p className="text-xs text-[#73809b]">Generated by {question.aiModel || "AI"} · {question.status}</p>
+                {question.status === "Rejected" && question.rejectionReason && <p className="text-xs text-[#bd4a5a]">Reason: {question.rejectionReason}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    disabled={busy}
+                    aria-pressed={editing?.id === question.id}
+                    className={`${button} ${editing?.id === question.id ? "bg-[#f0edff] text-[#5e4bc1]" : "border border-[#dfe5ef] text-[#46516b]"}`}
+                    onClick={() => setEditing(question)}
+                  >
+                    {editing?.id === question.id ? "Editing…" : "Edit"}
+                  </button>
+                  {question.status === "PendingReview" && <>
+                    <button disabled={busy} className={`${button} bg-[#287e65] text-white`} onClick={() => runAction(`/api/admin/daily-practice/${question.id}`, "POST", { action: "approve" }, "Approved. Publish it when ready.")}>Approve</button>
+                    <button disabled={busy} className={`${button} border border-[#dc8792] text-[#bd4a5a]`} onClick={() => {
+                      const reason = window.prompt("Optional rejection reason:");
+                      if (reason !== null) runAction(`/api/admin/daily-practice/${question.id}`, "POST", { action: "reject", rejectionReason: reason }, "Question rejected.");
+                    }}>Reject</button>
+                  </>}
+                </div>
+              </article>
+            ))}
+            {!data.questions.length && <p className="rounded-2xl border border-dashed border-[#dfe5ef] p-8 text-center text-sm text-[#73809b]">No {STATUS_LABELS[status].toLowerCase()} questions.</p>}
+          </div>
+          {data.total > 50 && <div className="flex items-center justify-between">
+            <button disabled={page <= 1} className={`${button} border border-[#dfe5ef] bg-white text-[#46516b]`} onClick={() => setPage((value) => value - 1)}>Previous</button>
+            <span className="text-xs text-[#73809b]">Page {page} of {Math.ceil(data.total / 50)}</span>
+            <button disabled={page >= Math.ceil(data.total / 50)} className={`${button} border border-[#dfe5ef] bg-white text-[#46516b]`} onClick={() => setPage((value) => value + 1)}>Next</button>
+          </div>}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+function QuestionEditor({ question, topics, subtopics, busy, onCancel, onSave }) {
+  const [draft, setDraft] = useState({
+    ...question,
+    difficulty: Number(question.difficulty),
+    options: question.options.map((option) => ({ ...option })),
+  });
+  const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
+  const editOption = (index, patch) => update({ options: draft.options.map((option, optionIndex) => optionIndex === index ? { ...option, ...patch } : option) });
+  return (
+    <section className="space-y-3 rounded-2xl border-2 border-[#a89bea] bg-white p-5">
+      <h2 className="text-lg font-extrabold text-[#18223c]">Edit question #{draft.id}</h2>
+      <label className={label}>Topic
+        <select className={field} value={draft.topicId} onChange={(event) => {
+          const topic = topics.find((item) => item.id === Number(event.target.value));
+          update({ topicId: Number(event.target.value), subtopic: "", subtopicId: null, chapter: topic?.chapter || draft.chapter, subject: topic?.subject || draft.subject, topic: topic?.name || "" });
+        }}>
+          {topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.label}</option>)}
+        </select>
+      </label>
+      <label className={label}>Subtopic
+        <input className={field} list={`subtopics-${draft.id}`} maxLength={150} value={draft.subtopic || ""} onChange={(event) => update({ subtopic: event.target.value })} />
+        <datalist id={`subtopics-${draft.id}`}>{subtopics.filter((item) => item.topicId === Number(draft.topicId)).map((item) => <option key={item.id} value={item.name} />)}</datalist>
+      </label>
+      <label className={label}>Question<textarea className={field} rows={4} value={draft.text} onChange={(event) => update({ text: event.target.value })} /></label>
+      {draft.options.map((option, index) => <div key={index} className="grid gap-2 sm:grid-cols-[auto_1fr_2fr]">
+        <label className="flex items-center gap-2 text-xs font-bold"><input type="radio" name={`correct-${draft.id}`} checked={option.isCorrect} onChange={() => update({ options: draft.options.map((item, itemIndex) => ({ ...item, isCorrect: itemIndex === index })) })} /> Correct</label>
+        <input className={field} value={option.text} onChange={(event) => editOption(index, { text: event.target.value })} aria-label={`Option ${index + 1}`} />
+        <input className={field} value={option.explanation || ""} onChange={(event) => editOption(index, { explanation: event.target.value })} placeholder="Why this option is correct / incorrect" aria-label={`Option ${index + 1} explanation`} />
+      </div>)}
+      <label className={label}>Correct-answer explanation<textarea className={field} rows={4} value={draft.explanation} onChange={(event) => update({ explanation: event.target.value })} /></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={label}>Difficulty<select className={field} value={draft.difficulty} onChange={(event) => update({ difficulty: Number(event.target.value) })}><option value={1}>Easy</option><option value={2}>Medium</option><option value={3}>Hard</option></select></label>
+        <label className={label}>Target exam<select className={field} value={draft.targetExam || "JEE Main"} onChange={(event) => update({ targetExam: event.target.value })}><option>JEE Main</option><option>JEE Advanced</option></select></label>
+      </div>
+      <div className="flex gap-2">
+        <button disabled={busy} className={`${button} bg-[#6366f1] text-white`} onClick={() => onSave(draft)}>Save for re-review</button>
+        <button disabled={busy} className={`${button} border border-[#dfe5ef] text-[#46516b]`} onClick={onCancel}>Cancel</button>
+      </div>
+      <p className="text-xs text-[#73809b]">Saving edits returns the question to Pending Review.</p>
+    </section>
+  );
+}

@@ -22,6 +22,7 @@ CREATE TABLE dbo.StudyPlanTasks (
   TaskType VARCHAR(10) NOT NULL CONSTRAINT CK_StudyPlanTasks_Type CHECK (TaskType IN ('chapter','mistakes','routine')),
   Title NVARCHAR(300) NOT NULL,
   Subject NVARCHAR(50) NULL,
+  Category NVARCHAR(120) NULL,
   ChapterKey NVARCHAR(150) NULL,                -- e.g. 'Physics:Kinematics' (only for chapter tasks)
   Chapter NVARCHAR(150) NULL,
   [File] NVARCHAR(260) NULL,                    -- study-notes PDF for the chapter
@@ -33,6 +34,8 @@ CREATE TABLE dbo.StudyPlanTasks (
   ScoreTotal SMALLINT NULL,
   CONSTRAINT UQ_StudyPlanTasks_PlanKey UNIQUE (PlanId, TaskKey)
 );
+IF COL_LENGTH(N'dbo.StudyPlanTasks', N'Category') IS NULL
+  ALTER TABLE dbo.StudyPlanTasks ADD Category NVARCHAR(120) NULL;
 
 -- Chapters a student has finished at least once; the planner skips these until every chapter has been covered.
 IF OBJECT_ID(N'dbo.ChapterProgress', N'U') IS NULL

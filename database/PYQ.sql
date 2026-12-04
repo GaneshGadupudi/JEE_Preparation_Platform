@@ -11,8 +11,18 @@ CREATE TABLE dbo.PyqChapters (
   SubjectId INT NOT NULL CONSTRAINT FK_PyqChapters_Subject REFERENCES dbo.PyqSubjects(Id),
   Slug VARCHAR(80) NOT NULL,
   Name NVARCHAR(150) NOT NULL,
+  CategoryName NVARCHAR(120) NULL,
+  CategorySort SMALLINT NOT NULL CONSTRAINT DF_PyqChapters_CategorySort DEFAULT 0,
+  SortOrder SMALLINT NOT NULL CONSTRAINT DF_PyqChapters_SortOrder DEFAULT 0,
   CONSTRAINT UQ_PyqChapters UNIQUE (SubjectId, Slug)
 );
+
+IF COL_LENGTH(N'dbo.PyqChapters', N'CategoryName') IS NULL
+  ALTER TABLE dbo.PyqChapters ADD CategoryName NVARCHAR(120) NULL;
+IF COL_LENGTH(N'dbo.PyqChapters', N'CategorySort') IS NULL
+  ALTER TABLE dbo.PyqChapters ADD CategorySort SMALLINT NOT NULL CONSTRAINT DF_PyqChapters_CategorySort DEFAULT 0 WITH VALUES;
+IF COL_LENGTH(N'dbo.PyqChapters', N'SortOrder') IS NULL
+  ALTER TABLE dbo.PyqChapters ADD SortOrder SMALLINT NOT NULL CONSTRAINT DF_PyqChapters_SortOrder DEFAULT 0 WITH VALUES;
 
 IF OBJECT_ID(N'dbo.PyqTopics', N'U') IS NULL
 CREATE TABLE dbo.PyqTopics (

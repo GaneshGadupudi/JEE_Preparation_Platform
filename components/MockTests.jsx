@@ -49,7 +49,8 @@ export default function MockTests({ daysLeft, history, activeSession, ready, onH
 
   // Weakest chapters across every attempt (latest attempt of each test only).
   const chapterRows = Object.values(tests.flatMap((test) => { const latest = attemptsOf(test.id)[0]; return latest ? test.questions.map((question, index) => ({ question, given: latest.answers[index] })) : []; }).reduce((map, { question, given }) => {
-    const row = map[question.chapter] || (map[question.chapter] = { chapter: question.chapter, subject: question.subject, correct: 0, total: 0 });
+    const key = `${question.subject}:${question.chapter}`;
+    const row = map[key] || (map[key] = { chapter: question.chapter, category: question.category, subject: question.subject, correct: 0, total: 0 });
     row.total += 1;
     if (given === question.answer) row.correct += 1;
     return map;
@@ -100,7 +101,7 @@ export default function MockTests({ daysLeft, history, activeSession, ready, onH
       </Card>
       <Card>
         <p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">CHAPTERS TO REVISE</p>
-        {chapterRows.length ? <div className="mt-4 space-y-3">{chapterRows.slice(0, 4).map((row) => <div key={row.chapter}><div className="flex justify-between gap-3 text-sm"><span className="font-bold text-[#46516c]">{row.chapter} <small className="font-normal text-[#8994aa]">{row.subject}</small></span><span className="text-xs text-[#73809b]">{Math.round((row.correct / row.total) * 100)}%</span></div><div className="mt-2 h-1.5 rounded-full bg-[#edf0f6]"><div className={`h-full rounded-full ${row.correct / row.total >= 0.6 ? "bg-[#4bbd99]" : "bg-[#e0788a]"}`} style={{ width: `${(row.correct / row.total) * 100}%` }} /></div></div>)}</div> : <p className="mt-3 text-sm text-[#73809b]">Your weakest chapters will appear here after a mock test.</p>}
+        {chapterRows.length ? <div className="mt-4 space-y-3">{chapterRows.slice(0, 4).map((row) => <div key={`${row.subject}:${row.chapter}`}><div className="flex justify-between gap-3 text-sm"><span className="font-bold text-[#46516c]">{row.category && <small className="mr-1 font-normal text-[#8994aa]">{row.category} ·</small>}{row.chapter} <small className="font-normal text-[#8994aa]">{row.subject}</small></span><span className="text-xs text-[#73809b]">{Math.round((row.correct / row.total) * 100)}%</span></div><div className="mt-2 h-1.5 rounded-full bg-[#edf0f6]"><div className={`h-full rounded-full ${row.correct / row.total >= 0.6 ? "bg-[#4bbd99]" : "bg-[#e0788a]"}`} style={{ width: `${(row.correct / row.total) * 100}%` }} /></div></div>)}</div> : <p className="mt-3 text-sm text-[#73809b]">Your weakest chapters will appear here after a mock test.</p>}
       </Card>
     </div>
     <div className="grid gap-4 lg:grid-cols-2">

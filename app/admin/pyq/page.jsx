@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/AdminHeader";
+import QuestionRichText from "@/components/QuestionRichText";
 
 const STATUSES = ["Draft", "Published", "Rejected"];
 const blank = { exam: "JEE Main", year: new Date().getFullYear(), shift: "", sourceQuestionId: "", type: "MCQ", text: "", imageUrl: "", options: ["", "", "", ""], correct: [], numericAnswer: "", explanation: "", sourceFile: "", sourcePage: "", topicId: null };
@@ -87,10 +88,10 @@ export default function AdminPyqPage() {
     <div className="space-y-3">
       {data.questions.map((q) => <article key={q.id} className="rounded-2xl border border-[#e4e8f1] bg-white p-5">
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-[#6958d2]"><span className="rounded-full bg-[#f0edff] px-2.5 py-1">{q.exam} {q.year}{q.shift ? ` · ${q.shift}` : ""}</span><span className="rounded-full bg-[#f0edff] px-2.5 py-1">{q.type}</span>
-          <span className="text-[#73809b]">{q.subject ? `${q.subject} › ${q.chapter} › ${q.topic}` : "No topic assigned"}</span>{q.sourceFile && <span className="text-[#73809b]">· {q.sourceFile} p.{q.sourcePage}</span>}</div>
-        <p className="mt-3 whitespace-pre-wrap text-sm font-semibold text-[#18223c]">{q.text}</p>
-        {q.type === "NUMERIC" ? <p className="mt-2 text-sm text-[#287e65]">Answer: {q.numericAnswer}</p> : <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{q.options.map((o, i) => <li key={i} className={q.correct.includes(i) ? "font-bold text-[#287e65]" : "text-[#46516b]"}>{String.fromCharCode(65 + i)}. {o}{q.correct.includes(i) ? " ✓" : ""}</li>)}</ol>}
-        {q.explanation && <p className="mt-2 text-xs text-[#73809b]">Explanation: {q.explanation}</p>}
+          <span className="text-[#73809b]">{q.subject ? `${q.subject} › ${q.category ? `${q.category} › ` : ""}${q.chapter} › ${q.topic}` : "No topic assigned"}</span>{q.sourceFile && <span className="text-[#73809b]">· {q.sourceFile} p.{q.sourcePage}</span>}</div>
+        <p className="mt-3 whitespace-pre-wrap text-sm font-semibold text-[#18223c]"><QuestionRichText>{q.text}</QuestionRichText></p>
+        {q.type === "NUMERIC" ? <p className="mt-2 text-sm text-[#287e65]">Answer: {q.numericAnswer}</p> : <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{q.options.map((option, index) => <li key={index} className={q.correct.includes(index) ? "font-bold text-[#287e65]" : "text-[#46516b]"}>{String.fromCharCode(65 + index)}. <QuestionRichText>{option}</QuestionRichText>{q.correct.includes(index) ? " ✓" : ""}</li>)}</ol>}
+        {q.explanation && <p className="mt-2 whitespace-pre-wrap text-xs text-[#73809b]">Explanation: <QuestionRichText>{q.explanation}</QuestionRichText></p>}
         {q.problems.length > 0 && <ul className="mt-3 list-disc rounded-xl bg-[#fff8e6] p-3 pl-7 text-xs text-[#9a6b00]">{q.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
         <div className="mt-4 flex flex-wrap gap-2">
           <button className={`${btn} border border-[#dfe5ef] text-[#46516b]`} onClick={() => setEditing(q)}>Edit</button>
@@ -137,7 +138,7 @@ function Editor({ initial, taxonomy, topicInfo, busy, onSave, onPublish, onCance
     </div>
     <div className="grid gap-3 sm:grid-cols-4">
       <label className={label}>Subject<select className={field} value={subjectId} onChange={(e) => { setSubjectId(e.target.value); setChapterId(""); set({ topicId: null }); }}><option value="">Select</option>{taxonomy.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-      <label className={label}>Chapter<select className={field} value={chapterId} onChange={(e) => { setChapterId(e.target.value); set({ topicId: null }); }}><option value="">Select</option>{chapters.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      <label className={label}>Chapter<select className={field} value={chapterId} onChange={(e) => { setChapterId(e.target.value); set({ topicId: null }); }}><option value="">Select</option>{[...new Set(chapters.map((chapter) => chapter.category))].map((category) => <optgroup key={category} label={category}>{chapters.filter((chapter) => chapter.category === category).map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.name}</option>)}</optgroup>)}</select></label>
       <label className={label}>Topic<select className={field} value={q.topicId || ""} onChange={(e) => set({ topicId: Number(e.target.value) || null })}><option value="">Select</option>{topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       <label className={label}>Type<select className={field} value={q.type} onChange={(e) => set({ type: e.target.value, correct: [], options: e.target.value === "NUMERIC" ? [] : q.options.length ? q.options : ["", "", "", ""] })}><option value="MCQ">Single correct</option><option value="MULTI">Multiple correct</option><option value="NUMERIC">Numerical</option></select></label>
     </div>

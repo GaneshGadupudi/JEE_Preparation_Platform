@@ -1,11 +1,9 @@
 // Usage: node --env-file=.env.local scripts/setup-pyq.mjs
-// Creates the PYQ tables (idempotent), seeds the subject/chapter/topic tree from lib/pyq.js,
-// and imports the old hard-coded sample questions as DRAFTS (they are unverified, so they need admin review).
+// Creates the PYQ schema and synchronizes its taxonomy from lib/curriculum.mjs.
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { pyqSubjects } from "../lib/pyq.js";
+import { CURRICULUM } from "../lib/curriculum.mjs";
 
-// Same connection settings as lib/db.js (that file relies on Next's module resolution, so it can't be imported from plain Node).
 const sql = createRequire(import.meta.url)("mssql/msnodesqlv8");
 const pool = await sql.connect({
   server: process.env.MSSQL_SERVER || "localhost",
@@ -13,39 +11,116 @@ const pool = await sql.connect({
   driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
   options: { trustedConnection: true, encrypt: false, instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS" },
 });
-await pool.request().batch(await readFile(new URL("../database/PYQ.sql", import.meta.url), "utf8"));
-console.log("Tables ready.");
 
-async function upsert(table, where, params, insertCols, insertVals) {
-  const request = pool.request();
-  for (const [name, type, value] of params) request.input(name, type, value);
-  const found = await request.query(`SELECT Id FROM dbo.${table} WHERE ${where}`);
-  if (found.recordset[0]) return found.recordset[0].Id;
-  const inserted = await request.query(`INSERT INTO dbo.${table} (${insertCols}) OUTPUT INSERTED.Id VALUES (${insertVals})`);
-  return inserted.recordset[0].Id;
+async function findOrCreateSubject(subject) {
+  const request = pool.request()
+    .input("slug", sql.VarChar(60), subject.slug)
+    .input("name", sql.NVarChar(100), subject.name);
+  const result = await request.query("SELECT Id FROM dbo.PyqSubjects WHERE Slug=@slug");
+  if (result.recordset[0]) {
+    await pool.request().input("id", sql.Int, result.recordset[0].Id).input("name", sql.NVarChar(100), subject.name)
+      .query("UPDATE dbo.PyqSubjects SET Name=@name WHERE Id=@id");
+    return Number(result.recordset[0].Id);
+  }
+  const inserted = await pool.request().input("slug", sql.VarChar(60), subject.slug).input("name", sql.NVarChar(100), subject.name)
+    .query("INSERT INTO dbo.PyqSubjects (Slug, Name) OUTPUT INSERTED.Id VALUES (@slug, @name)");
+  return Number(inserted.recordset[0].Id);
 }
 
-let imported = 0;
-for (const subject of pyqSubjects) {
-  const subjectId = await upsert("PyqSubjects", "Slug = @slug", [["slug", sql.VarChar(60), subject.id], ["name", sql.NVarChar(100), subject.name]], "Slug, Name", "@slug, @name");
-  for (const chapter of subject.chapters) {
-    const chapterId = await upsert("PyqChapters", "SubjectId = @sid AND Slug = @slug", [["sid", sql.Int, subjectId], ["slug", sql.VarChar(80), chapter.id], ["name", sql.NVarChar(150), chapter.name]], "SubjectId, Slug, Name", "@sid, @slug, @name");
-    for (const topic of chapter.topics) {
-      const topicId = await upsert("PyqTopics", "ChapterId = @cid AND Slug = @slug", [["cid", sql.Int, chapterId], ["slug", sql.VarChar(80), topic.id], ["name", sql.NVarChar(150), topic.name]], "ChapterId, Slug, Name", "@cid, @slug, @name");
-      for (const q of topic.questions) {
-        const exists = await pool.request().input("t", sql.NVarChar(sql.MAX), q.text).query("SELECT 1 AS x FROM dbo.PyqQuestions WHERE QuestionText = @t");
-        if (exists.recordset[0]) continue;
-        const inserted = await pool.request().input("topic", sql.Int, topicId).input("exam", sql.NVarChar(30), q.exam).input("year", sql.SmallInt, q.year)
-          .input("text", sql.NVarChar(sql.MAX), q.text).input("expl", sql.NVarChar(sql.MAX), q.explanation)
-          .query("INSERT INTO dbo.PyqQuestions (TopicId, Exam, [Year], QuestionType, QuestionText, Explanation, Status) OUTPUT INSERTED.Id VALUES (@topic, @exam, @year, 'MCQ', @text, @expl, 'Draft')");
-        for (const [index, text] of q.options.entries()) {
-          await pool.request().input("q", sql.Int, inserted.recordset[0].Id).input("i", sql.TinyInt, index).input("t", sql.NVarChar(sql.MAX), text).input("ok", sql.Bit, index === q.answer ? 1 : 0)
-            .query("INSERT INTO dbo.PyqOptions (QuestionId, OptionIndex, OptionText, IsCorrect) VALUES (@q, @i, @t, @ok)");
-        }
-        imported++;
+async function findOrCreateChapter(subjectId, category, categorySort, chapter, sortOrder) {
+  const slugs = [...new Set([chapter.slug, ...(chapter.legacySlugs || [])])];
+  const request = pool.request().input("subjectId", sql.Int, subjectId);
+  const placeholders = slugs.map((slug, index) => {
+    request.input(`slug${index}`, sql.VarChar(80), slug);
+    return `@slug${index}`;
+  });
+  const result = await request.query(
+    `SELECT Id, Slug FROM dbo.PyqChapters WHERE SubjectId=@subjectId AND Slug IN (${placeholders.join(",")}) ORDER BY CASE WHEN Slug=@slug0 THEN 0 ELSE 1 END, Id`,
+  );
+  const id = result.recordset[0]?.Id;
+
+  if (id) {
+    for (const duplicate of result.recordset.slice(1)) await mergeChapter(Number(duplicate.Id), Number(id));
+    await pool.request()
+      .input("id", sql.Int, id)
+      .input("slug", sql.VarChar(80), chapter.slug)
+      .input("name", sql.NVarChar(150), chapter.name)
+      .input("category", sql.NVarChar(120), category)
+      .input("categorySort", sql.SmallInt, categorySort)
+      .input("sortOrder", sql.SmallInt, sortOrder)
+      .query(`UPDATE dbo.PyqChapters
+        SET Slug=@slug, Name=@name, CategoryName=@category, CategorySort=@categorySort, SortOrder=@sortOrder
+        WHERE Id=@id`);
+    return Number(id);
+  }
+
+  const inserted = await pool.request()
+    .input("subjectId", sql.Int, subjectId)
+    .input("slug", sql.VarChar(80), chapter.slug)
+    .input("name", sql.NVarChar(150), chapter.name)
+    .input("category", sql.NVarChar(120), category)
+    .input("categorySort", sql.SmallInt, categorySort)
+    .input("sortOrder", sql.SmallInt, sortOrder)
+    .query(`INSERT INTO dbo.PyqChapters (SubjectId, Slug, Name, CategoryName, CategorySort, SortOrder)
+      OUTPUT INSERTED.Id VALUES (@subjectId, @slug, @name, @category, @categorySort, @sortOrder)`);
+  return Number(inserted.recordset[0].Id);
+}
+
+async function moveTopic(sourceChapterId, targetChapterId, slug) {
+  if (!sourceChapterId || !targetChapterId || sourceChapterId === targetChapterId) return;
+  const source = await pool.request().input("chapterId", sql.Int, sourceChapterId).input("slug", sql.VarChar(80), slug)
+    .query("SELECT Id FROM dbo.PyqTopics WHERE ChapterId=@chapterId AND Slug=@slug");
+  if (!source.recordset[0]) return;
+  const sourceId = Number(source.recordset[0].Id);
+  const target = await pool.request().input("chapterId", sql.Int, targetChapterId).input("slug", sql.VarChar(80), slug)
+    .query("SELECT Id FROM dbo.PyqTopics WHERE ChapterId=@chapterId AND Slug=@slug");
+  if (target.recordset[0]) {
+    const targetId = Number(target.recordset[0].Id);
+    await pool.request().input("sourceId", sql.Int, sourceId).input("targetId", sql.Int, targetId)
+      .query(`UPDATE dbo.PyqQuestions SET TopicId=@targetId WHERE TopicId=@sourceId;
+        UPDATE dbo.DailyPracticeQuestions SET TopicId=@targetId WHERE TopicId=@sourceId;
+        DELETE FROM dbo.PyqTopics WHERE Id=@sourceId`);
+  } else {
+    await pool.request().input("sourceId", sql.Int, sourceId).input("targetId", sql.Int, targetChapterId)
+      .query("UPDATE dbo.PyqTopics SET ChapterId=@targetId WHERE Id=@sourceId");
+  }
+}
+
+async function mergeChapter(sourceChapterId, targetChapterId) {
+  const topics = await pool.request().input("chapterId", sql.Int, sourceChapterId)
+    .query("SELECT Slug FROM dbo.PyqTopics WHERE ChapterId=@chapterId");
+  for (const topic of topics.recordset) await moveTopic(sourceChapterId, targetChapterId, topic.Slug);
+  await pool.request().input("id", sql.Int, sourceChapterId)
+    .query("DELETE FROM dbo.PyqChapters WHERE Id=@id");
+}
+
+async function ensureGeneralTopic(chapterId) {
+  const exists = await pool.request().input("chapterId", sql.Int, chapterId)
+    .query("SELECT Id FROM dbo.PyqTopics WHERE ChapterId=@chapterId AND Slug='general'");
+  if (exists.recordset[0]) return;
+  await pool.request().input("chapterId", sql.Int, chapterId)
+    .query("INSERT INTO dbo.PyqTopics (ChapterId, Slug, Name) VALUES (@chapterId, 'general', N'General')");
+}
+
+try {
+  await pool.request().batch(await readFile(new URL("../database/PYQ.sql", import.meta.url), "utf8"));
+  const chapterIds = new Map();
+  for (const subject of CURRICULUM) {
+    const subjectId = await findOrCreateSubject(subject);
+    for (const [categoryIndex, category] of subject.categories.entries()) {
+      for (const [chapterIndex, chapter] of category.chapters.entries()) {
+        const chapterId = await findOrCreateChapter(subjectId, category.name, categoryIndex + 1, chapter, chapterIndex + 1);
+        chapterIds.set(`${subject.slug}:${chapter.slug}`, chapterId);
+        await ensureGeneralTopic(chapterId);
       }
     }
   }
+
+  const limitsId = chapterIds.get("mathematics:limits-continuity-and-differentiability");
+  const differentiationId = chapterIds.get("mathematics:differentiation");
+  if (limitsId && differentiationId) await moveTopic(limitsId, differentiationId, "differentiation");
+
+  console.log(`PYQ taxonomy synchronized: ${CURRICULUM.reduce((count, subject) => count + subject.categories.reduce((categoryCount, category) => categoryCount + category.chapters.length, 0), 0)} chapters.`);
+} finally {
+  await pool.close();
 }
-console.log(`Taxonomy seeded. ${imported} sample question(s) imported as Draft.`);
-await pool.close();

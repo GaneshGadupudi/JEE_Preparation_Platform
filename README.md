@@ -41,13 +41,15 @@ MSSQL_ODBC_DRIVER=ODBC Driver 18 for SQL Server
 # Admin Configuration
 ADMIN_EMAIL=admin@jeecompass.com
 
-# SMTP Email Configuration (Optional - fallback logs gracefully if unconfigured)
+# SMTP Email Configuration
 SMTP_HOST=smtp.gmail.com
-SMTP_PORT=586
+SMTP_PORT=587
 SMTP_USER=your_email@gmail.com
 SMTP_PASS=your_app_password
-EMAIL_FROM="JEE Compass" <support@jeecompass.com>
+MAIL_FROM="JEE Compass <your_email@gmail.com>"
+APP_URL=http://localhost:3000
 ```
+`.env.example` is only a template; Next.js does not load it. Put your real SMTP settings in the project-root `.env.local` file and restart the app. For Gmail, use an App Password. If `SMTP_HOST` is missing, the app will not send email and will report that in the server log and admin response.
 
 ### 4. Database Setup & Migration
 Execute the migration script located at `database/MentorApplications.sql` against your `JEE_Preparation_Platform` database:

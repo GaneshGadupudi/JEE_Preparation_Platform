@@ -16,6 +16,7 @@
 [data-theme="dark"] .bg-\[\#eff6ff\] { background-color: #263343; }
 [data-theme="dark"] .bg-\[\#f0edff\] { background-color: #2b2743; }
 [data-theme="dark"] .bg-\[\#f0f3fa\] { background-color: #273044; }
+[data-theme="dark"] .bg-\[\#f0faf5\] { background-color: #274435; }
 [data-theme="dark"] .bg-\[\#f0fdf4\] { background-color: #26432f; }
 [data-theme="dark"] .bg-\[\#f1efff\] { background-color: #2a2643; }
 [data-theme="dark"] .bg-\[\#f1f3f7\] { background-color: #2d333f; }
@@ -45,6 +46,7 @@
 [data-theme="dark"] .bg-\[\#fff3dc\] { background-color: #493e2a; }
 [data-theme="dark"] .bg-\[\#fff8e6\] { background-color: #453d28; }
 [data-theme="dark"] .bg-\[\#fff8f8\] { background-color: #402525; }
+[data-theme="dark"] .bg-\[\#fff9eb\] { background-color: #443b27; }
 [data-theme="dark"] .bg-white { background-color: #1a2033; }
 [data-theme="dark"] .bg-white\/95 { background-color: rgb(26 32 51 / 0.95); }
 [data-theme="dark"] .border-\[\#a7f3d0\] { border-color: #3c7058; }
@@ -53,6 +55,7 @@
 [data-theme="dark"] .border-\[\#bbf7d0\] { border-color: #376748; }
 [data-theme="dark"] .border-\[\#bfdbfe\] { border-color: #354962; }
 [data-theme="dark"] .border-\[\#c0ebd8\] { border-color: #396954; }
+[data-theme="dark"] .border-\[\#c9e8dc\] { border-color: #3c6254; }
 [data-theme="dark"] .border-\[\#cbd5e1\] { border-color: #44505e; }
 [data-theme="dark"] .border-\[\#cdd4e2\] { border-color: #434c5d; }
 [data-theme="dark"] .border-\[\#cfd5e6\] { border-color: #3f475d; }
@@ -76,6 +79,7 @@
 [data-theme="dark"] .border-\[\#edf0f5\] { border-color: #353e4c; }
 [data-theme="dark"] .border-\[\#efc3c3\] { border-color: #673737; }
 [data-theme="dark"] .border-\[\#f0d9a6\] { border-color: #71613d; }
+[data-theme="dark"] .border-\[\#f0d9a8\] { border-color: #71603d; }
 [data-theme="dark"] .border-\[\#f0e4c9\] { border-color: #645636; }
 [data-theme="dark"] .border-\[\#f1f4f9\] { border-color: #2f3a4d; }
 [data-theme="dark"] .border-\[\#f1f5f9\] { border-color: #2f3e4d; }
@@ -198,6 +202,7 @@
 [data-theme="dark"] .text-\[\#8590a7\] { color: #96a0b4; }
 [data-theme="dark"] .text-\[\#8993ac\] { color: #929bb2; }
 [data-theme="dark"] .text-\[\#8994aa\] { color: #949eb2; }
+[data-theme="dark"] .text-\[\#8a671f\] { color: #dcc189; }
 [data-theme="dark"] .text-\[\#8a95ab\] { color: #939db2; }
 [data-theme="dark"] .text-\[\#8a96ad\] { color: #919db2; }
 [data-theme="dark"] .text-\[\#8d83c9\] { color: #a099cc; }

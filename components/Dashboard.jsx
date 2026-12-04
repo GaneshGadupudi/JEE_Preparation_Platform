@@ -11,10 +11,12 @@ import { importLegacyStorage } from "@/lib/legacy-import";
 import { getContests } from "@/lib/contest";
 import NotificationBell from "@/components/NotificationBell";
 import { dayKey, summarize, strengthMap, predictedScore, goalGap, dailyHeatmap } from "@/lib/progress";
-import { buildPlan, daysUntil, planMode, todayKey, weightLabel, allChapters } from "@/lib/plan";
+import { buildPlan, daysUntil, planMode, todayKey, weightLabel } from "@/lib/plan";
+import { NOTES_BY_CHAPTER } from "@/lib/resources";
 import { MARKS } from "@/lib/contest";
 import { getMockTests } from "@/lib/mock";
 import PyqQuestionCard from "@/components/PyqQuestionCard";
+import QuestionRichText from "@/components/QuestionRichText";
 import StudyCircle from "@/components/StudyCircle";
 import AiTutor from "@/components/AiTutor";
 import RequestWrittenSolutionButton from "@/components/mentor/RequestWrittenSolutionButton";
@@ -25,32 +27,24 @@ import {
   BookMarked, PenTool, Sparkles, Target, Trophy, UserRound, Users, X, Zap,
 } from "lucide-react";
 
-const questions = [
-  { subject: "Physics", chapter: "Kinematics", text: "A particle's velocity is v(t) = 3t² + 2 m/s. What is its acceleration at t = 2 s?", options: ["6 m/s²", "12 m/s²", "14 m/s²", "18 m/s²"], answer: 1, explanation: "Acceleration is dv/dt = 6t. At t = 2 s, a = 12 m/s²." },
-  { subject: "Chemistry", chapter: "Atomic Structure", text: "How many electrons does a neutral sodium atom have in its outermost shell?", options: ["1", "2", "3", "8"], answer: 0, explanation: "Sodium's configuration is 2, 8, 1, so it has 1 electron in its outermost shell." },
-  { subject: "Mathematics", chapter: "Differentiation", text: "What is the derivative of x³ with respect to x?", options: ["x²", "2x", "3x²", "3x"], answer: 2, explanation: "By the power rule, d/dx(xⁿ) = n·xⁿ⁻¹, so d/dx(x³) = 3x²." },
+const navGroups = [
+  { label: "Start here", items: [["overview", "Overview", Home], ["study-plan", "Study plan", ListChecks]] },
+  { label: "Practice", items: [
+    ["practice", "Daily practice", BrainCircuit], ["pyq", "Practice Questions", BookMarked],
+    ["pyq-practice", "PYQ Practice", BookMarked],
+    ["mock-tests", "Mock tests", Clock3], ["mistakes", "Mistake book", BookOpen],
+  ] },
+  { label: "Get support", items: [["aiTutor", "AI Tutor", Sparkles], ["mentor-solutions", "Mentor Solutions", PenTool]] },
+  { label: "Community", items: [
+    ["study-circle", "Study circle", Users], ["challenge", "Weekly challenge", Trophy],
+    ["live-sessions", "Live sessions", CircleHelp],
+  ] },
+  { label: "Your progress", items: [["progress", "Progress", LayoutDashboard], ["profile", "My profile", UserRound]] },
 ];
-
-const navItems = [
-  ["overview", "Overview", Home], ["study-plan", "Study plan", ListChecks],
-  ["practice", "Daily practice", BrainCircuit], ["aiTutor", "AI Tutor", Sparkles], ["pyq", "PYQ practice", BookMarked], ["mock-tests", "Mock tests", Clock3],
-  ["challenge", "Weekly challenge", Trophy], ["live-sessions", "Live sessions", CircleHelp],
-  ["mentor-solutions", "Mentor Solutions", PenTool],
-  ["mistakes", "Mistake book", BookOpen], ["study-circle", "Study circle", Users],
-  ["progress", "Progress", LayoutDashboard], ["profile", "My profile", UserRound],
-];
+const navItems = navGroups.flatMap(({ items }) => items);
 
 const mistakeReasons = ["Calculation mistake", "Concept not clear", "Read the question incorrectly", "Guess"];
 const reasonLabels = { "Calculation mistake": "Calculation mistake", "Concept not clear": "Conceptual mistake", "Read the question incorrectly": "Misread question", Guess: "Guessed answer" };
-
-const notes = {
-  "Current Electricity": "Current electricity.pdf",
-  Kinematics: "Kinematics.pdf",
-  "Chemical Bonding": "Chemical bonding.pdf",
-  "Atomic Structure": "Atomic structure.pdf",
-  Differentiation: "diff.pdf",
-  "Indefinite Integrals": "Indefinite integration.pdf",
-};
 
 function Button({ children, variant = "primary", className = "", ...props }) {
   const style = variant === "ghost"
@@ -93,6 +87,13 @@ function DashboardApp() {
   const [profileMessage, setProfileMessage] = useState("");
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [practiceAnswer, setPracticeAnswer] = useState(null);
+  const [practiceResult, setPracticeResult] = useState(null);
+  const [practiceQuestions, setPracticeQuestions] = useState([]);
+  const [practiceAvailability, setPracticeAvailability] = useState([]);
+  const [practiceDate, setPracticeDate] = useState("");
+  const [practiceLoading, setPracticeLoading] = useState(false);
+  const [practiceError, setPracticeError] = useState("");
+  const [practiceSubmitting, setPracticeSubmitting] = useState(false);
   const [mistakeReason, setMistakeReason] = useState("");
   const [mistakeReasonOpen, setMistakeReasonOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -106,22 +107,61 @@ function DashboardApp() {
   const [pyqSubject, setPyqSubject] = useState("all");
   const [pyqChapter, setPyqChapter] = useState("all");
   const [pyqTopic, setPyqTopic] = useState("all");
+  const [pyqPage, setPyqPage] = useState(1);
+  const [pyqQuestionIndex, setPyqQuestionIndex] = useState(0);
   const [pyqTaxonomy, setPyqTaxonomy] = useState([]);
   const [pyqData, setPyqData] = useState({ questions: [], total: 0, loading: true, error: "" });
+  const allChapters = useMemo(() => pyqTaxonomy.flatMap((subject) => subject.chapters.map((chapter) => ({
+    id: `${subject.name}:${chapter.name}`,
+    subject: subject.name,
+    category: chapter.category,
+    chapter: chapter.name,
+    aliases: chapter.aliases,
+    weight: 1.5,
+    file: NOTES_BY_CHAPTER[`${subject.slug}:${chapter.slug}`],
+  }))), [pyqTaxonomy]);
   useEffect(() => { fetch("/api/pyq/taxonomy").then((r) => r.json()).then((d) => setPyqTaxonomy(d.subjects || [])).catch(() => {}); }, []);
   useEffect(() => {
-    if (view !== "pyq") return;
+    if (view !== "pyq" && view !== "pyq-practice") return;
     let active = true;
     const params = new URLSearchParams();
     if (pyqSubject !== "all") params.set("subject", pyqSubject);
     if (pyqChapter !== "all") params.set("chapter", pyqChapter);
     if (pyqTopic !== "all") params.set("topic", pyqTopic);
+    params.set("page", String(pyqPage));
     setPyqData((current) => ({ ...current, loading: true, error: "" }));
-    fetch(`/api/pyq/questions?${params}`).then((r) => r.json().then((d) => ({ ok: r.ok, d }))).then(({ ok, d }) => {
+    const questionsUrl = view === "pyq-practice" ? "/api/pyq/questions" : "/api/practice/questions";
+    fetch(`${questionsUrl}?${params}`).then((r) => r.json().then((d) => ({ ok: r.ok, d }))).then(({ ok, d }) => {
       if (active) setPyqData(ok ? { questions: d.questions, total: d.total, loading: false, error: "" } : { questions: [], total: 0, loading: false, error: d.error || "Unable to load questions." });
     }).catch(() => { if (active) setPyqData({ questions: [], total: 0, loading: false, error: "Unable to load questions." }); });
     return () => { active = false; };
-  }, [view, pyqSubject, pyqChapter, pyqTopic]);
+  }, [view, pyqSubject, pyqChapter, pyqTopic, pyqPage]);
+  useEffect(() => {
+    if (view !== "practice") return;
+    let active = true;
+    setPracticeLoading(true);
+    setPracticeError("");
+    fetch("/api/daily-practice/questions")
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Unable to load daily practice.");
+        return result;
+      })
+      .then((result) => {
+        if (!active) return;
+        setPracticeQuestions(result.questions || []);
+        setPracticeAvailability(result.availability || []);
+        setPracticeDate(result.practiceDate || "");
+        setPracticeIndex(0);
+        setPracticeAnswer(null);
+        setPracticeResult(null);
+      })
+      .catch((error) => {
+        if (active) setPracticeError(error.message || "Unable to load daily practice.");
+      })
+      .finally(() => { if (active) setPracticeLoading(false); });
+    return () => { active = false; };
+  }, [view]);
 
   const contestKey = useMemo(() => getContests(new Date()).upcoming.id, []);
   const [serverPlan, setServerPlan] = useState(null);
@@ -245,7 +285,8 @@ function DashboardApp() {
     setActiveTaskId(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const currentQuestion = questions[practiceIndex];
+  const questions = practiceQuestions;
+  const currentQuestion = questions[practiceIndex] || null;
   const viewLabel = navItems.find(([id]) => id === view)?.[1] || "Dashboard";
   const examDate = profile.date ? new Date(`${profile.date}T00:00:00`) : null;
   const hasExamDate = Boolean(examDate && Number.isFinite(examDate.getTime()));
@@ -253,7 +294,7 @@ function DashboardApp() {
   const examDays = daysLeft ?? "—";
   const examDateLabel = hasExamDate ? examDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "not set";
   const hasStudyPreferences = Boolean(profile.target && hasExamDate && profile.hours && profile.stage && profile.exams.length);
-  const planSignature = [profile.date, profile.hours, profile.focus.join(), profile.strengths.join()].join("|");
+  const planSignature = [profile.date, profile.hours, profile.focus.join(), profile.strengths.join(), "curriculum-2026-12-04"].join("|");
   // Build today's plan once per day (or when the exam date / hours / subject preferences change), then keep it stable.
   useEffect(() => {
     if (!loaded) return;
@@ -262,22 +303,22 @@ function DashboardApp() {
       setActiveTaskId(null);
       return;
     }
+    if (!allChapters.length) return;
     const today = todayKey();
     const saved = serverPlan;
     if (saved && saved.date === today && saved.signature === planSignature) { setPlanTasks(saved.tasks); return; }
     const sameDay = saved && saved.date === today;
     const keep = sameDay ? saved.tasks.filter((task) => task.type === "chapter" && completed.includes(task.id)) : [];
-    const tasks = buildPlan({ profile, daysLeft: daysUntil(profile.date), doneChapters: chapterHistory, keep });
+    const tasks = buildPlan({ profile, daysLeft: daysUntil(profile.date), chapters: allChapters, doneChapters: chapterHistory, keep });
     const plan = { date: today, signature: planSignature, tasks };
     api("PUT", "/api/me/plan", plan); // tasks that stay in the plan keep their completion on the server
     setServerPlan(plan);
     setPlanTasks(tasks);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, planSignature, hasStudyPreferences]);
+  }, [loaded, planSignature, hasStudyPreferences, allChapters]);
   const planDone = planTasks.filter((task) => completed.includes(task.id)).length;
   const planTotal = planTasks.length || 1;
   const mode = daysLeft === null ? null : planMode(daysLeft);
-  const stats = summarize({ answers, done: doneLog, timeLog, mockHistory: histories.mock, hoursPerDay: profile.hours, dailySetSize: questions.length });
+  const stats = summarize({ answers, done: doneLog, timeLog, mockHistory: histories.mock, hoursPerDay: profile.hours, dailySetSize: questions.length, curriculumChapters: allChapters });
 
   const mockPapers = getMockTests();
   const maxScore = mockPapers[0]?.questions.length * MARKS.correct || 60;
@@ -339,30 +380,71 @@ function DashboardApp() {
   const weekTargetHours = Math.round(stats.weekTarget / 60);
   const weekPercent = Math.min(100, Math.round((stats.weekMinutes / stats.weekTarget) * 100));
   const todayLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
-  const choosePracticeAnswer = (index) => {
-    if (practiceAnswer !== null) return;
+  const choosePracticeAnswer = async (index) => {
+    if (practiceAnswer !== null || !currentQuestion || practiceSubmitting) return;
     setPracticeAnswer(index);
-    logAnswers([{ d: dayKey(), src: "daily", s: currentQuestion.subject, c: currentQuestion.chapter, q: currentQuestion.text, ok: index === currentQuestion.answer }]);
-    if (index !== currentQuestion.answer && !mistakes.some((item) => item.text === currentQuestion.text)) {
-      addMistake({ ...currentQuestion, reason: "" });
+    setPracticeSubmitting(true);
+    setPracticeError("");
+    try {
+      const response = await fetch("/api/daily-practice/attempt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId: currentQuestion.id, selectedOption: index, source: currentQuestion.source }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to check your answer.");
+      setPracticeResult(result);
+      logAnswers([{ d: dayKey(), src: "daily", s: currentQuestion.subject, c: currentQuestion.chapter, q: currentQuestion.text, ok: result.isCorrect }]);
+      if (!result.isCorrect && !mistakes.some((item) => item.text === currentQuestion.text)) {
+        addMistake({ ...currentQuestion, answer: result.correctOption, reason: "" });
+      }
+    } catch (error) {
+      setPracticeAnswer(null);
+      setPracticeError(error.message || "Unable to check your answer.");
+    } finally {
+      setPracticeSubmitting(false);
     }
   };
   const nextPracticeQuestion = () => {
     if (practiceIndex < questions.length - 1) {
       setPracticeIndex((index) => index + 1);
       setPracticeAnswer(null);
+      setPracticeResult(null);
       setMistakeReason("");
       setMistakeReasonOpen(false);
     }
   };
   const selectedPyqSubject = pyqTaxonomy.find((subject) => String(subject.id) === pyqSubject);
-  const pyqChapters = selectedPyqSubject?.chapters || pyqTaxonomy.flatMap((subject) => subject.chapters);
-  const pyqTopics = pyqChapters.filter((chapter) => pyqChapter === "all" || String(chapter.id) === pyqChapter).flatMap((chapter) => chapter.topics);
+  const pyqChapters = selectedPyqSubject
+    ? selectedPyqSubject.chapters.map((chapter) => ({ ...chapter, subject: selectedPyqSubject.name }))
+    : pyqTaxonomy.flatMap((subject) => subject.chapters.map((chapter) => ({ ...chapter, subject: subject.name })));
+  const pyqCategories = [...new Map(pyqChapters.map((chapter) => [
+    `${chapter.subject}:${chapter.category}`,
+    { subject: chapter.subject, category: chapter.category, chapters: [] },
+  ])).values()];
+  for (const chapter of pyqChapters) {
+    pyqCategories.find((category) => category.subject === chapter.subject && category.category === chapter.category)?.chapters.push(chapter);
+  }
   const filteredPyqs = pyqData.questions;
+  const nextPyqQuestion = () => {
+    if (pyqQuestionIndex < filteredPyqs.length - 1) setPyqQuestionIndex((index) => index + 1);
+    else if (pyqPage * 20 < pyqData.total) {
+      setPyqQuestionIndex(0);
+      setPyqPage((page) => page + 1);
+    }
+  };
+  const previousPyqQuestion = () => {
+    if (pyqQuestionIndex > 0) setPyqQuestionIndex((index) => index - 1);
+    else if (pyqPage > 1) {
+      setPyqQuestionIndex(19);
+      setPyqPage((page) => page - 1);
+    }
+  };
+  const pyqQuestionNumber = (pyqPage - 1) * 20 + pyqQuestionIndex + 1;
   const overview = <div className="space-y-4"><section className="flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-[#dcd8fb] bg-gradient-to-r from-[#f1efff] to-[#fbfbff] p-5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e7e1ff] text-[#7564ed]"><Clock3 size={18} /></span><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR NEXT EXAM</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">{profile.target}</h2><p className="mt-1 text-[10px] text-[#7d879e]">Your {profile.target} target date is {examDateLabel}.</p></div></div><div className="flex items-center gap-3"><div className="text-right"><strong className="block text-3xl font-extrabold text-[#282354]">{examDays}</strong><span className="text-[10px] text-[#7d879e]">days to go</span></div><button onClick={() => go("profile")} className="grid h-8 w-8 place-items-center rounded-lg border border-[#dcd8fb] bg-white text-[#7564ed]" aria-label="Edit exam date"><ChevronRight size={15} /></button></div></section><div className="grid gap-4 lg:grid-cols-[1.35fr_.9fr]"><Card><div className="flex items-start justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">BUILD YOUR RHYTHM</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Daily consistency</h2></div><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f0edff] text-[#7564ed]"><Flame size={15} /></span></div><div className="mt-4 flex items-end gap-2"><strong className="text-2xl text-[#202944]">{stats.streak}</strong><span className="mb-1 text-[10px] text-[#7d879e]">day streak</span></div><p className="mt-2 text-[10px] leading-5 text-[#7d879e]">Show up for one focused session today. Small steps compound.</p><div className="mt-4 flex justify-between text-[9px] font-bold text-[#9aa3b5]">{stats.week.map((day) => <span key={day.key} title={day.key} className={`grid h-6 w-6 place-items-center rounded-full ${day.active ? "bg-[#7564ed] text-white" : "bg-[#f1f3f7]"} ${day.today ? "ring-1 ring-[#b9adff] ring-offset-1" : ""}`}>{day.label}</span>)}</div></Card><Card><div className="flex items-start justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">THIS WEEK</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Weekly target</h2></div><button onClick={() => go("progress")} className="text-[10px] font-bold text-[#7564ed]">Details →</button></div><div className="mt-4 flex items-end gap-1"><strong className="text-2xl text-[#202944]">{weekHours}</strong><span className="mb-1 text-[10px] text-[#7d879e]">/ {weekTargetHours} hrs</span><span className="mb-1 ml-auto text-[9px] font-bold text-[#7564ed]">{weekPercent}%</span></div><div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#7564ed]" style={{ width: `${weekPercent}%` }} /></div><p className="mt-3 text-[10px] text-[#7d879e]">Study tasks and practice keep your target moving.</p></Card></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Check} label="Plan completed" value={`${Math.round((planDone / planTotal) * 100)}%`} hint={`${planDone} of ${planTotal} tasks`} tone="bg-[#eeeaff] text-[#6855d0]" /><Metric icon={BrainCircuit} label="Questions today" value={stats.todayCount} hint="Start your daily practice" tone="bg-[#e4f8f5] text-[#278f82]" /><Metric icon={Flame} label="Study streak" value={`${stats.streak} day${stats.streak === 1 ? "" : "s"}`} hint="One day at a time" tone="bg-[#fff3dc] text-[#b67821]" /><Metric icon={BookOpen} label="Mistakes to revisit" value={mistakes.length} hint="Your personal revision list" tone="bg-[#ffe8eb] text-[#c7586d]" /></div><div className="grid gap-4 xl:grid-cols-[1.25fr_.75fr]"><Card><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR PERSONAL PLAN</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Today&apos;s study plan</h2></div><button onClick={() => go("study-plan")} className="text-[10px] font-extrabold text-[#6958d2]">See all →</button></div><div className="mt-4 space-y-1">{planTasks.slice(0, 4).map((task) => <button key={task.id} onClick={() => go("study-plan")} className="flex w-full items-center gap-3 border-b border-[#edf0f5] py-3 text-left last:border-0"><span className={`grid h-5 w-5 place-items-center rounded-md border text-[10px] ${completed.includes(task.id) ? "border-[#9ad7c9] bg-[#ddf6ed] text-[#2c967b]" : "border-[#cdd4e2] bg-white text-transparent"}`}><Check size={12} /></span><span className={`flex-1 text-xs font-bold ${completed.includes(task.id) ? "text-[#8d96a8] line-through" : "text-[#46516c]"}`}>{task.title}<small className="mt-1 block text-[9px] font-normal text-[#9aa3b5]">{task.type === "chapter" ? `${task.subject} · ${task.chapter}` : task.type === "mistakes" ? "Revision · Mistake book review" : "Study routine · Daily commitment"}</small></span><span className="text-[9px] text-[#8994aa]">{task.minutes} min</span></button>)}</div><div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#7564ed]" style={{ width: `${Math.round((planDone / planTotal) * 100)}%` }} /></div><p className="mt-2 text-right text-[9px] text-[#8994aa]">{planDone} of {planTotal} complete</p></Card><Card className="border-[#dcd8fb] bg-gradient-to-br from-[#f4f1ff] to-white"><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8175bd]">DAILY PRACTICE</p><h2 className="mt-1 text-sm font-extrabold text-[#29274e]">Problems of the day</h2></div><span className="text-[9px] font-extrabold text-[#4bbd99]">TODAY</span></div><p className="mt-4 text-xs leading-5 text-[#707b94]">A focused set across Physics, Chemistry and Mathematics, with explanations to learn from every answer.</p><div className="mt-4 flex flex-wrap gap-2 text-[10px]"><span className="rounded-lg border border-[#dce8f6] bg-white px-2 py-1 text-[#5f82ac]">Physics 5</span><span className="rounded-lg border border-[#eadff8] bg-white px-2 py-1 text-[#8465b6]">Chemistry 5</span><span className="rounded-lg border border-[#f0e4c9] bg-white px-2 py-1 text-[#b0833b]">Maths 5</span></div><p className="mt-4 text-[9px] text-[#8994aa]">15 questions · About 25 min</p><Button className="mt-4 w-full" onClick={() => go("practice")}>Start daily practice <ChevronRight size={14} /></Button></Card></div><div className="grid gap-4 xl:grid-cols-[1.25fr_.75fr]"><Card><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">WEEKLY CHALLENGE</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Your weekend checkpoint</h2></div><Trophy size={16} className="text-[#d29a3a]" /></div><p className="mt-3 text-[10px] leading-5 text-[#7d879e]">A common, timed challenge for participating students. Your score, rank and percentile appear here after a challenge opens.</p><div className="mt-3 rounded-xl border border-[#e4e8f1] bg-[#fafbfe] p-3 text-[10px] text-[#69758d]"><div className="flex justify-between py-1"><span>Physics</span><b>25</b></div><div className="flex justify-between py-1"><span>Chemistry</span><b>25</b></div><div className="flex justify-between py-1"><span>Maths</span><b>25</b></div><div className="mt-1 flex justify-between border-t border-[#e4e8f1] pt-2"><span>Total</span><b>75 questions</b></div></div><button onClick={() => go("challenge")} className="mt-3 w-full rounded-xl border border-[#dfe3ef] px-3 py-2 text-[10px] font-extrabold text-[#34405b]">Explore challenge →</button></Card><Card><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR NEXT STEP</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Keep your momentum</h2><p className="mt-4 text-sm font-bold text-[#46516c]">&quot;Consistent beats long, random hours.&quot;</p><p className="mt-3 text-[10px] leading-5 text-[#7d879e]">Complete a study task or try today&apos;s practice to start building a picture of your progress.</p><button onClick={() => go("progress")} className="mt-4 text-[10px] font-extrabold text-[#6958d2]">View my progress →</button></Card></div><Card className="flex flex-wrap items-center justify-between gap-4 border-[#dcd8fb] bg-gradient-to-r from-[#f4f1ff] to-white"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8175bd]">YOUR ON-DEMAND COMPANION</p><h2 className="mt-1 text-sm font-extrabold text-[#29274e]">A little help goes a long way</h2></div><div className="flex items-center gap-3"><Button onClick={() => go("practice")}>Open AI tutor →</Button><button onClick={() => go("practice")} className="text-[10px] font-bold text-[#7564ed]">Connect with a mentor</button></div></Card></div>;
 
   const activePlanTask = planTasks.find((task) => task.id === activeTaskId);
-  const taskMeta = (task) => task.type === "chapter" ? `${task.subject} · ${weightLabel(task.weight)} · ${task.minutes} min` : task.type === "mistakes" ? `Revision · Mistake-book review · ${task.minutes} min` : `Study routine · Your daily commitment · ${task.minutes} min`;
+  const taskMeta = (task) => task.type === "chapter" ? `${task.subject} · ${task.category} · ${weightLabel(task.weight)} · ${task.minutes} min` : task.type === "mistakes" ? `Revision · Mistake-book review · ${task.minutes} min` : `Study routine · Your daily commitment · ${task.minutes} min`;
   const plan = activePlanTask
     ? <StudyTask key={activePlanTask.id} task={activePlanTask} nextTitle={planTasks[planTasks.indexOf(activePlanTask) + 1]?.title} onBack={() => setActiveTaskId(null)} onAnswer={(a) => logAnswers([{ d: dayKey(), src: "plan", s: a.subject, c: a.chapter, q: a.text, ok: a.correct }])} onWrong={addMistake} onReason={setMistakeReasonFor} onComplete={(result) => finishTask(activePlanTask, result)} />
     : !hasStudyPreferences
@@ -378,14 +460,14 @@ function DashboardApp() {
       </div>
       <Card className="max-w-3xl bg-gradient-to-b from-[#f4f1ff] to-white">
         <AiTutor
-          key={currentQuestion.text}
-          answered={practiceAnswer !== null}
+          key={currentQuestion?.text}
+          answered={practiceResult !== null}
           context={{
             subject: currentQuestion?.subject,
             chapter: currentQuestion?.chapter,
             text: currentQuestion?.text,
             options: currentQuestion?.options,
-            answer: practiceAnswer !== null ? currentQuestion?.answer : undefined,
+            answer: practiceResult !== null ? practiceResult.correctOption : undefined,
           }}
         >
           <div className="mt-5 border-t border-[#e6e1f7] pt-4">
@@ -404,35 +486,49 @@ function DashboardApp() {
       </Card>
     </div>
   );
+  const rotationLimitedSubjects = practiceAvailability.filter((entry) => entry.available <= entry.required);
   const practice = (
     <div className="space-y-5">
       <div>
         <p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">BUILD YOUR DAILY HABIT</p>
         <h1 className="text-3xl font-extrabold text-[#18223c]">Daily practice</h1>
-        <p className="mt-2 text-sm text-[#73809b]">Answer, understand your mistake, and keep your revision list current.</p>
+        <p className="mt-2 text-sm text-[#73809b]">A date-stable set of 15 published questions: five each from Physics, Chemistry, and Mathematics.</p>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+      {practiceDate && <p className="text-xs font-semibold text-[#73809b]">Question set for {practiceDate} · changes daily</p>}
+      {practiceAvailability.some((entry) => entry.count < entry.required || entry.available <= entry.required) && (
+        <Card className="border-[#f0d9a8] bg-[#fff9eb] text-sm text-[#8a671f]">
+          {practiceAvailability.map((entry) => `${entry.subject}: ${entry.count}/${entry.required} today (${entry.available} published)`).join(" · ")}.
+          {practiceAvailability.some((entry) => entry.count < entry.required) && " Review and publish more questions to complete the 15-question set."}
+          {rotationLimitedSubjects.length > 0 && ` To rotate a different five-question set, publish ${rotationLimitedSubjects.map((entry) => `${entry.required + 1 - entry.available} more unique ${entry.subject} question${entry.required + 1 - entry.available === 1 ? "" : "s"}`).join(" and ")}.`}
+        </Card>
+      )}
+      {practiceLoading ? <Card>Loading published practice questions...</Card> : practiceError && !currentQuestion ? <Card role="alert" className="text-sm text-[#bd4a5a]">{practiceError}</Card> : !currentQuestion ? <Card className="text-sm text-[#73809b]">No Daily Practice questions are published yet. Please check back soon.</Card> : <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-[#7564ed]">{currentQuestion.subject.toUpperCase()}</span>
             <span className="text-xs text-[#8994aa]">Question {practiceIndex + 1} of {questions.length}</span>
           </div>
-          <p className="mt-4 text-xs font-bold text-[#7564ed]">{currentQuestion.chapter}</p>
-          <h2 className="mt-3 text-xl font-extrabold leading-8 text-[#25304b]">{currentQuestion.text}</h2>
+          <p className="mt-4 text-xs font-bold text-[#7564ed]">{currentQuestion.category ? `${currentQuestion.category} · ` : ""}{currentQuestion.chapter}{currentQuestion.topic ? ` · ${currentQuestion.topic}` : ""}{currentQuestion.subtopic ? ` · ${currentQuestion.subtopic}` : ""}</p>
+          <p className="mt-2 text-[10px] font-bold text-[#8994aa]">{["", "Easy", "Medium", "Hard"][currentQuestion.difficulty]}</p>
+          <h2 className="mt-3 whitespace-pre-wrap text-xl font-extrabold leading-8 text-[#25304b]"><QuestionRichText>{currentQuestion.text}</QuestionRichText></h2>
+          {currentQuestion.imageUrl && <img src={currentQuestion.imageUrl} alt="Question figure" className="mt-3 max-h-64 rounded-lg border border-[#e4e8f1]" />}
           <div className="mt-6 grid gap-3 sm:grid-cols-2">
             {currentQuestion.options.map((option, index) => (
               <button
                 key={option}
+                disabled={practiceAnswer !== null || practiceSubmitting}
                 onClick={() => choosePracticeAnswer(index)}
-                className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${practiceAnswer === index ? "border-[#8273df] bg-[#f1efff]" : "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]"}`}
+                className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${practiceResult?.correctOption === index ? "border-[#7ac7ad] bg-[#e4f8f5]" : practiceAnswer === index ? "border-[#8273df] bg-[#f1efff]" : "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]"}`}
               >
-                {String.fromCharCode(65 + index)}. {option}
+                {String.fromCharCode(65 + index)}. <QuestionRichText>{option}</QuestionRichText>
               </button>
             ))}
           </div>
-          {practiceAnswer !== null && (
-            <div className={`mt-5 rounded-xl p-4 text-sm leading-6 ${practiceAnswer === currentQuestion.answer ? "bg-[#e4f8f5] text-[#247b70]" : "bg-[#fff1f1] text-[#a34e5c]"}`}>
-              {practiceAnswer === currentQuestion.answer ? (
+          {practiceError && <p role="alert" className="mt-4 text-sm text-[#bd4a5a]">{practiceError}</p>}
+          {practiceSubmitting && <p className="mt-4 text-sm text-[#73809b]">Checking your answer...</p>}
+          {practiceResult && (
+            <div className={`mt-5 rounded-xl p-4 text-sm leading-6 ${practiceResult.isCorrect ? "bg-[#e4f8f5] text-[#247b70]" : "bg-[#fff1f1] text-[#a34e5c]"}`}>
+              {practiceResult.isCorrect ? (
                 "Correct! Great work."
               ) : (
                 <>
@@ -472,14 +568,17 @@ function DashboardApp() {
                   </div>
                 </>
               )}
+              <p className="mt-3 whitespace-pre-wrap"><QuestionRichText>{practiceResult.explanation}</QuestionRichText></p>
+              {!practiceResult.isCorrect && currentQuestion.options[practiceResult.correctOption] && <p className="mt-2 font-bold">Correct answer: {String.fromCharCode(65 + practiceResult.correctOption)}. <QuestionRichText>{currentQuestion.options[practiceResult.correctOption]}</QuestionRichText></p>}
+              {practiceResult.optionExplanations?.[practiceAnswer] && <p className="mt-2 whitespace-pre-wrap"><QuestionRichText>{practiceResult.optionExplanations[practiceAnswer]}</QuestionRichText></p>}
             </div>
           )}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-5">
             <span className="text-xs text-[#8994aa]">
-              {practiceAnswer === null ? "Choose an answer to continue" : practiceAnswer === currentQuestion.answer ? "Answer checked" : "Tell us why it was wrong to continue"}
+              {practiceAnswer === null ? "Choose an answer to continue" : !practiceResult ? "Checking your answer..." : practiceResult.isCorrect ? "Answer checked" : "Tell us why it was wrong to continue"}
             </span>
             <Button
-              disabled={practiceAnswer === null || practiceIndex === questions.length - 1 || (practiceAnswer !== currentQuestion.answer && !mistakeReason)}
+              disabled={!practiceResult || practiceIndex === questions.length - 1 || (!practiceResult.isCorrect && !mistakeReason)}
               onClick={nextPracticeQuestion}
               className="w-full sm:w-auto"
             >
@@ -490,13 +589,13 @@ function DashboardApp() {
         <Card className="h-fit bg-gradient-to-b from-[#f4f1ff] to-white">
           <AiTutor
             key={currentQuestion.text}
-            answered={practiceAnswer !== null}
+            answered={practiceResult !== null}
             context={{
               subject: currentQuestion.subject,
               chapter: currentQuestion.chapter,
               text: currentQuestion.text,
               options: currentQuestion.options,
-              answer: practiceAnswer !== null ? currentQuestion.answer : undefined,
+              answer: practiceResult !== null ? practiceResult.correctOption : undefined,
             }}
           >
             <div className="mt-4 border-t border-[#e6e1f7] pt-4">
@@ -513,7 +612,7 @@ function DashboardApp() {
             </div>
           </AiTutor>
         </Card>
-      </div>
+      </div>}
     </div>
   );
 
@@ -552,8 +651,11 @@ function DashboardApp() {
               <span className="font-bold text-[#46516c]">{subject.subject}</span>
               <span className="text-xs text-[#73809b]">{subject.total ? `${Math.round((subject.correct / subject.total) * 100)}% · ${subject.correct}/${subject.total}` : "No answers yet"}</span>
             </div>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {strength.chapters.filter((chapter) => chapter.subject === subject.subject).map((chapter) => {
+            <div className="space-y-3">
+              {[...new Set(strength.chapters.filter((chapter) => chapter.subject === subject.subject).map((chapter) => chapter.category || "Other"))].map((category) => <div key={category}>
+                <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-[#8993ac]">{category}</p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {strength.chapters.filter((chapter) => chapter.subject === subject.subject && (chapter.category || "Other") === category).map((chapter) => {
                 const fill = chapter.strength === "strong" ? "bg-[#4bbd99]" : chapter.strength === "moderate" ? "bg-[#fcd34d]" : chapter.strength === "weak" ? "bg-[#e0788a]" : "bg-[#f1f3f8]";
                 return (
                   <div key={chapter.id} className="rounded-lg border border-[#e4e8f1] bg-white p-2.5 text-center">
@@ -563,6 +665,8 @@ function DashboardApp() {
                   </div>
                 );
               })}
+                </div>
+              </div>)}
             </div>
           </div>
         ))}
@@ -641,9 +745,9 @@ function DashboardApp() {
         <p className="text-[11px] font-extrabold tracking-[.14em] text-[#5e4bc1]">{(reasonLabels[item.reason] || "Reason not selected").toUpperCase()}</p>
         <p className="text-xs text-[#73809b]">{item.subject} · {item.chapter}</p>
       </div>
-      <h2 className="mt-4 text-base font-bold leading-7 text-[#25304b]">{item.text}</h2>
-      {item.options && <p className="mt-4 text-sm text-[#2c967b]">Correct answer: <span className="font-medium">{item.options[item.answer]}</span></p>}
-      {item.explanation && <p className="mt-4 text-sm leading-6 text-[#59647d]">{item.explanation}</p>}
+      <h2 className="mt-4 whitespace-pre-wrap text-base font-bold leading-7 text-[#25304b]"><QuestionRichText>{item.text}</QuestionRichText></h2>
+      {item.options && <p className="mt-4 text-sm text-[#2c967b]">Correct answer: <span className="font-medium"><QuestionRichText>{item.options[item.answer]}</QuestionRichText></span></p>}
+      {item.explanation && <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-[#59647d]"><QuestionRichText>{item.explanation}</QuestionRichText></p>}
       <div className="mt-5 flex flex-wrap items-center gap-5 text-xs font-bold">
         <button onClick={() => toggleRevisited(item.text)} className="text-[#5e4bc1] hover:underline">{item.revisited ? "Revisited ✓ (undo)" : "Mark as revisited"}</button>
         <button onClick={() => removeMistake(item.text)} className="text-[#bd4a5a] hover:underline">Remove from book</button>
@@ -651,18 +755,37 @@ function DashboardApp() {
     </section>)}</div> : <Card><p className="text-sm text-[#73809b]">Your mistake book is empty. Wrong answers from practice and study tasks appear here automatically.</p></Card>}
   </div>;
 
+  const isPyqPractice = view === "pyq-practice";
   const pyqView = <div className="space-y-5">
-    <div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">PREVIOUS YEAR QUESTIONS</p><h1 className="text-3xl font-extrabold tracking-tight text-[#18223c]">PYQ practice</h1><p className="mt-2 text-sm text-[#73809b]">Practice JEE questions by subject, chapter, or topic.</p></div>
+    <div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">{isPyqPractice ? "PREVIOUS YEAR QUESTIONS" : "ADMIN-VERIFIED QUESTION BANK"}</p><h1 className="text-3xl font-extrabold tracking-tight text-[#18223c]">{isPyqPractice ? "PYQ Practice" : "Practice Questions"}</h1><p className="mt-2 text-sm text-[#73809b]">{isPyqPractice ? "Practice published JEE Main and JEE Advanced previous-year questions, one question at a time." : "Choose a subject, chapter, and topic. Only questions published by an admin are available here."}</p></div>
     <Card><div className="grid gap-4 md:grid-cols-3">
-      <label className="text-xs font-bold text-[#46516b]">Subject<select value={pyqSubject} onChange={(event) => { setPyqSubject(event.target.value); setPyqChapter("all"); setPyqTopic("all"); }} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal"><option value="all">All subjects</option>{pyqTaxonomy.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
-      <label className="text-xs font-bold text-[#46516b]">Chapter<select value={pyqChapter} onChange={(event) => { setPyqChapter(event.target.value); setPyqTopic("all"); }} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal"><option value="all">All chapters</option>{pyqChapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.name}</option>)}</select></label>
-      <label className="text-xs font-bold text-[#46516b]">Topic<select value={pyqTopic} onChange={(event) => setPyqTopic(event.target.value)} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal"><option value="all">All topics</option>{pyqTopics.map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}</select></label>
-    </div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-4"><p className="text-xs text-[#73809b]"><strong className="text-[#27314c]">{pyqData.total}</strong> question{pyqData.total === 1 ? "" : "s"} match your selection.</p><span className="rounded-full bg-[#f0edff] px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#6958d2]">JEE MAIN + ADVANCED</span></div></Card>
-    <div className="space-y-3">
+      <label className="text-xs font-bold text-[#46516b]">Subject<select value={pyqSubject} onChange={(event) => { setPyqSubject(event.target.value); setPyqChapter("all"); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal"><option value="all">All subjects</option>{pyqTaxonomy.map((subject) => <option key={subject.id} value={subject.id}>{subject.name}</option>)}</select></label>
+      <label className="text-xs font-bold text-[#46516b]">Chapter<select value={pyqChapter} onChange={(event) => { setPyqChapter(event.target.value); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal"><option value="all">All chapters</option>{pyqCategories.map((group) => <optgroup key={`${group.subject}:${group.category}`} label={`${group.subject} · ${group.category}`}>{group.chapters.map((chapter) => <option key={chapter.id} value={chapter.id}>{chapter.name}</option>)}</optgroup>)}</select></label>
+      <label className="text-xs font-bold text-[#46516b]">Topic<select value={pyqTopic} onChange={(event) => { setPyqTopic(event.target.value); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal"><option value="all">All topics</option>{pyqChapters.filter((chapter) => pyqChapter === "all" || String(chapter.id) === pyqChapter).map((chapter) => <optgroup key={chapter.id} label={`${chapter.category ? `${chapter.category} · ` : ""}${chapter.name}`}>{chapter.topics.map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}</optgroup>)}</select></label>
+    </div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-4"><p className="text-xs text-[#73809b]"><strong className="text-[#27314c]">{pyqData.total}</strong> question{pyqData.total === 1 ? "" : "s"} match your selection.</p><span className="rounded-full bg-[#f0edff] px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#6958d2]">{isPyqPractice ? "PYQ DATABASE" : "JEE MAIN + ADVANCED"}</span></div></Card>
+    <div>
       {pyqData.error && <Card><p className="text-sm text-[#bd4a5a]">{pyqData.error}</p></Card>}
+      {pyqData.loading && <Card><p className="text-sm text-[#73809b]">Loading published questions...</p></Card>}
       {!pyqData.error && !pyqData.loading && !filteredPyqs.length && <Card><p className="text-sm text-[#73809b]">No questions are available for this selection yet.</p></Card>}
-      {filteredPyqs.map((question, index) => <PyqQuestionCard key={question.id} question={question} index={index} />)}
+      {!pyqData.loading && filteredPyqs.map((question, index) => (
+        <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
+          <PyqQuestionCard question={question} index={(pyqPage - 1) * 20 + index} />
+        </div>
+      ))}
     </div>
+    {pyqData.total > 1 && <div className="rounded-2xl border border-[#e4e8f1] bg-white p-4">
+      <div className="mb-3 flex items-center justify-between text-xs font-bold text-[#73809b]">
+        <span>Question {pyqQuestionNumber} of {pyqData.total}</span>
+        <span>{Math.round((pyqQuestionNumber / pyqData.total) * 100)}% complete</span>
+      </div>
+      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-[#edf0f6]">
+        <div className="h-full rounded-full bg-[#7564ed] transition-all" style={{ width: `${(pyqQuestionNumber / pyqData.total) * 100}%` }} />
+      </div>
+      <div className="flex justify-between gap-3">
+        <Button variant="ghost" disabled={pyqQuestionNumber <= 1 || pyqData.loading} onClick={previousPyqQuestion}>Previous question</Button>
+        <Button disabled={pyqQuestionNumber >= pyqData.total || pyqData.loading} onClick={nextPyqQuestion}>Next question <ChevronRight size={15} /></Button>
+      </div>
+    </div>}
   </div>;
 
   const profileView = <div className="space-y-5">
@@ -759,6 +882,7 @@ function DashboardApp() {
     "study-plan": plan,
     practice,
     pyq: pyqView,
+    "pyq-practice": pyqView,
     "mock-tests": mockTests,
     challenge,
     "live-sessions": liveSessions,
@@ -833,12 +957,17 @@ function DashboardApp() {
           </nav>
         </div>
         <p className={`px-3 text-[10px] font-extrabold tracking-[.18em] text-[#a0a8b9] ${collapsed ? "lg:hidden" : ""}`}>YOUR WORKSPACE</p>
-        <nav aria-label="Workspace" className="mt-2 space-y-1">
-          {navItems.map(([id, label, Icon]) => <button key={id} onClick={() => go(id)} title={label} aria-current={view === id ? "page" : undefined} className={`flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold ${collapsed ? "lg:justify-center lg:px-0" : ""} ${view === id ? "bg-[#f0edff] text-[#5e4bc1]" : "text-[#6d7891] hover:bg-[#f7f8fc]"}`}>
-            <Icon className="shrink-0" size={18} />
-            <span className={`min-w-0 flex-1 truncate ${collapsed ? "lg:hidden" : ""}`}>{label}</span>
-            {id === "live-sessions" && <small className={`shrink-0 whitespace-nowrap text-[9px] font-extrabold text-[#a0a8b9] ${collapsed ? "lg:hidden" : ""}`}>PLANNING</small>}
-          </button>)}
+        <nav aria-label="Workspace" className="mt-2 space-y-4">
+          {navGroups.map((group) => <section key={group.label}>
+            <p className={`mb-1 px-3 text-[10px] font-extrabold tracking-[.14em] text-[#a0a8b9] ${collapsed ? "lg:hidden" : ""}`}>{group.label}</p>
+            <div className="space-y-1">
+              {group.items.map(([id, label, Icon]) => <button key={id} onClick={() => go(id)} title={label} aria-current={view === id ? "page" : undefined} className={`flex w-full min-w-0 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-bold ${collapsed ? "lg:justify-center lg:px-0" : ""} ${view === id ? "bg-[#f0edff] text-[#5e4bc1]" : "text-[#6d7891] hover:bg-[#f7f8fc]"}`}>
+                <Icon className="shrink-0" size={18} />
+                <span className={`min-w-0 flex-1 truncate ${collapsed ? "lg:hidden" : ""}`}>{label}</span>
+                {id === "live-sessions" && <small className={`shrink-0 whitespace-nowrap text-[9px] font-extrabold text-[#a0a8b9] ${collapsed ? "lg:hidden" : ""}`}>PLANNING</small>}
+              </button>)}
+            </div>
+          </section>)}
         </nav>
       </div>
 

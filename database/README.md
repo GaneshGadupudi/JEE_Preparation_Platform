@@ -9,6 +9,26 @@ node --env-file=.env.local scripts/migrate-db.mjs
 Every file is idempotent (safe to re-run). Conventions: PascalCase tables, `Id INT IDENTITY` keys, every user-owned
 table has `UserId` with `ON DELETE CASCADE` (deleting a user removes all of their data), UTC timestamps (`DATETIME2`).
 
+Synchronize the canonical subject/category/chapter taxonomy after applying schema migrations:
+
+```
+node --env-file=.env.local scripts/setup-pyq.mjs
+```
+
+The taxonomy is defined once in `lib/curriculum.mjs` and synchronized to `dbo.PyqSubjects`, `dbo.PyqChapters`, and
+`dbo.PyqTopics`; the setup script does not add sample questions.
+
+## Randomize existing answer positions
+
+Run this one-time, idempotent data migration to randomize option order in existing four-option PYQ and Daily Practice
+questions while preserving the correct-answer flags:
+
+```
+node --env-file=.env.local scripts/randomize-question-options.mjs
+```
+
+Newly AI-generated Daily Practice questions have their options shuffled when saved.
+
 | File | Tables | Replaces browser localStorage |
 |---|---|---|
 | `Users.sql` | `Users` | – (login/sign-up) |
@@ -18,7 +38,8 @@ table has `UserId` with `ON DELETE CASCADE` (deleting a user removes all of thei
 | `Practice.sql` | `PracticeAnswers`, `MistakeBook` | `jee-answers`, `jee-mistakes` |
 | `Tests.sql` | `TestAttempts`, `TestAttemptAnswers`, `ContestRegistrations` | `jee-contest-active/history`, `jee-mock-active/history`, `jee-challenge`, `jee-time` |
 | `Engagement.sql` | `UserSettings`, `NotificationReads`, `MentorRequests` (worked through at `/admin/mentor-requests`) | `jee-theme`, `jee-notif-read` |
-| `PYQ.sql` | `PyqSubjects`, `PyqChapters`, `PyqTopics`, `PyqQuestions`, `PyqOptions`, `PyqAttempts` | – (question bank + student PYQ answers) |
+| `PYQ.sql` | `PyqSubjects`, `PyqChapters` (category/order), `PyqTopics`, `PyqQuestions`, `PyqOptions`, `PyqAttempts` | – (question bank + student PYQ answers) |
+| `DailyPractice.sql` | `DailyPracticeSubtopics`, `DailyPracticeQuestions`, `DailyPracticeOptions`, `DailyPracticeAttempts` | – (AI-generated questions; separate from PYQs) |
 
 ## Relationships
 
@@ -30,6 +51,9 @@ Users ─┬─ UserPreferences (1:1)          Users ─┬─ TestAttempts ─�
        ├─ NotificationReads                     ├─ MentorRequests
        └─ PyqAttempts ── PyqQuestions ── PyqOptions
                               └── PyqTopics ── PyqChapters ── PyqSubjects
+       └─ DailyPracticeAttempts ── DailyPracticeQuestions ── DailyPracticeOptions
+                                      ├── PyqTopics
+                                      └── DailyPracticeSubtopics
 ```
 
 ## Derived, not stored
@@ -61,4 +85,4 @@ The only thing still in the browser is a copy of the theme (`jee-theme`), so the
 
 `POST /api/auth/forgot-password` emails a one-hour, single-use link (only a SHA-256 hash of the token is stored in `PasswordResetTokens`);
 `GET/POST /api/auth/reset-password` checks the link and sets the new password. Configure email with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-`SMTP_PASS`, `MAIL_FROM` and set `APP_URL` (the public site address) in `.env.local`. Without `SMTP_HOST` the link is printed in the server console instead.
+`SMTP_PASS`, `MAIL_FROM` and set `APP_URL` (the public site address) in `.env.local`. Without `SMTP_HOST`, email is not sent.

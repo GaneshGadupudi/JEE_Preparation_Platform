@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Users, BookOpen, LogOut, Sun, Moon, ShieldCheck } from "lucide-react";
+import { Users, BookOpen, LogOut, Sun, Moon, ShieldCheck, BrainCircuit } from "lucide-react";
 import { useTheme } from "@/components/ThemeToggle";
 
 export default function AdminHeader({ currentTab = "mentor-applications" }) {
@@ -75,6 +75,13 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
             >
               <BookOpen size={15} />
               <span>PYQ Review</span>
+            </Link>
+            <Link
+              href="/admin/daily-practice"
+              className={navItemClass("daily-practice")}
+            >
+              <BrainCircuit size={15} />
+              <span>Generate Questions</span>
             </Link>
           </nav>
         </div>

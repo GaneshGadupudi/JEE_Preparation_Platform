@@ -6,6 +6,7 @@ import { FaceDetector, FaceLandmarker, FilesetResolver, ObjectDetector } from "@
 import { MARKS, SUBJECTS, clock, trackTime } from "@/lib/contest";
 import ExamDeviceNotice from "@/components/ExamDeviceNotice";
 import { isPhoneDevice } from "@/lib/exam-device";
+import QuestionRichText from "@/components/QuestionRichText";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40";
 export const primary = `${btn} bg-[#7564ed] text-white shadow-[0_8px_20px_rgba(117,100,237,.2)] hover:bg-[#6655df]`;
@@ -346,8 +347,8 @@ export default function TestRoom({ eyebrow, title, noun = "test", questions, ses
       <Card>
         <div className="flex flex-wrap gap-2">{SUBJECTS.map((subject) => { const first = questions.findIndex((item) => item.subject === subject); return <button key={subject} onClick={() => go(first)} className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${q.subject === subject ? "bg-[#7564ed] text-white" : "bg-[#f0edff] text-[#8d83c9]"}`}>{subject}</button>; })}</div>
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-extrabold text-[#7564ed]">Q{session.current + 1} of {questions.length} · {q.chapter}</span><span className="text-[#8994aa]">+{MARKS.correct} correct · {MARKS.wrong} wrong</span></div>
-        <h2 className="mt-3 text-xl font-extrabold leading-8 text-[#25304b]">{q.text}</h2>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">{q.options.map((option, index) => <button key={option} onClick={() => choose(index)} className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${picked === index ? "border-[#8273df] bg-[#f1efff]" : "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]"}`}>{String.fromCharCode(65 + index)}. {option}</button>)}</div>
+        <h2 className="mt-3 whitespace-pre-wrap text-xl font-extrabold leading-8 text-[#25304b]"><QuestionRichText>{q.text}</QuestionRichText></h2>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">{q.options.map((option, index) => <button key={option} onClick={() => choose(index)} className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${picked === index ? "border-[#8273df] bg-[#f1efff]" : "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]"}`}>{String.fromCharCode(65 + index)}. <QuestionRichText>{option}</QuestionRichText></button>)}</div>
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-5">
           <div className="flex flex-wrap gap-2"><button onClick={toggleMark} className={ghost}><Flag size={15} />{session.marked.includes(session.current) ? "Unmark" : "Mark for review"}</button><button onClick={clear} disabled={picked === undefined} className={ghost}>Clear</button></div>
           <div className="flex gap-2"><button onClick={() => go(session.current - 1)} disabled={session.current === 0} className={ghost}><ChevronLeft size={16} />Previous</button><button onClick={() => go(session.current + 1)} disabled={session.current === questions.length - 1} className={primary}>Next<ChevronRight size={16} /></button></div>

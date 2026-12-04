@@ -5,6 +5,7 @@ import { getDb, sql } from "@/lib/db";
 import { HttpError } from "@/lib/api-user";
 import { sendMail } from "@/lib/mailer";
 import { createPasswordSetupToken, generateActivationLink } from "@/lib/password-reset";
+import { createMentorActivationEmail } from "@/lib/mentor-activation";
 
 const VALID_STATUSES = ["Pending", "Under Review", "Interview Scheduled", "Accepted", "Declined"];
 
@@ -185,12 +186,13 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
     if (targetUserId) {
       const { token } = await createPasswordSetupToken(targetUserId, 72 * 60);
       activationLink = generateActivationLink(token, process.env.APP_URL);
-      console.log(`[MENTOR ACTIVATION LINK for ${current.Email}]: ${activationLink}`);
     }
   }
 
   // Send email notifications to the applicant (if status changed)
   const statusChanged = nextStatus !== current.Status;
+  let emailSent = null;
+  let emailWarning = null;
   if (statusChanged && body?.notifyApplicant !== false) {
     try {
       if (nextStatus === "Accepted") {
@@ -198,38 +200,13 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
         const loginUrl = `${appUrl}/login`;
         const actionUrl = activationLink || loginUrl;
 
-        await sendMail({
-          to: current.Email,
-          subject: `Congratulations! Your JEE Mentor Application (${current.ApplicationId}) is Accepted`,
-          text: `Dear ${current.FullName},\n\nWe are delighted to inform you that your application to become a verified mentor on the JEE Preparation Platform has been ACCEPTED!\n\nTo activate your mentor account and set your password, please use the following secure link (valid for 72 hours):\n${actionUrl}\n\nOnce your password is set, you can sign in to your dashboard at any time with your email (${current.Email}) at:\n${loginUrl}\n\nWelcome to our academic mentoring team!\n\nBest regards,\nJEE Preparation Platform`,
-          html: `
-            <div style="font-family: sans-serif; color: #18223c; max-width: 600px; margin: 0 auto; line-height: 1.6;">
-              <div style="background-color: #eafaf7; padding: 24px; border-radius: 16px; border: 1px solid #a7f3d0;">
-                <div style="display: inline-block; background-color: #2c967b; color: white; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px;">
-                  Application Approved
-                </div>
-                <h2 style="color: #247b70; margin-top: 4px; margin-bottom: 14px;">🎉 Application Accepted!</h2>
-                <p>Dear <strong>${current.FullName}</strong>,</p>
-                <p>We are thrilled to inform you that your mentor application <strong>(${current.ApplicationId})</strong> has been approved by the academic committee!</p>
-                <p>You can now access the <strong>Mentor Desk</strong> to accept written-solution requests and provide handwritten step-by-step solutions to JEE aspirants.</p>
-                
-                <div style="background: white; border: 1px solid #a7f3d0; padding: 18px; border-radius: 12px; margin: 20px 0; text-align: center;">
-                  <p style="margin: 0 0 6px 0; font-size: 13px; font-weight: 600; color: #46516b;">Your Mentor Login ID:</p>
-                  <p style="margin: 0 0 14px 0; font-size: 15px; font-weight: bold; color: #18223c; font-family: monospace;">${current.Email}</p>
-                  <p style="margin: 0 0 14px 0; font-size: 13px; color: #69758d;">Please click below to set your password and activate your mentor account:</p>
-                  <a href="${actionUrl}" style="background-color: #2c967b; color: white; padding: 12px 24px; border-radius: 10px; text-decoration: none; font-weight: bold; font-size: 14px; display: inline-block;">
-                    Set Password & Activate Account
-                  </a>
-                  <p style="margin: 10px 0 0 0; font-size: 11px; color: #8a96ad;">⏱️ This activation link is valid for 72 hours.</p>
-                </div>
-
-                <p style="font-size: 12px; color: #69758d;">If the button does not open, copy and paste this link in your browser:<br/><a href="${actionUrl}" style="color: #2c967b; word-break: break-all;">${actionUrl}</a></p>
-                <hr style="border: 0; border-top: 1px solid #a7f3d0; margin: 20px 0;" />
-                <p style="font-size: 11px; color: #8a96ad; margin: 0;">JEE Preparation Platform · Mentorship Network</p>
-              </div>
-            </div>
-          `,
-        });
+        emailSent = await sendMail(createMentorActivationEmail({
+          email: current.Email,
+          fullName: current.FullName,
+          applicationId: current.ApplicationId,
+          activationUrl: actionUrl,
+          loginUrl,
+        }));
       } else if (nextStatus === "Interview Scheduled" && interviewDate) {
         const formattedDate = new Date(interviewDate).toLocaleDateString("en-US", {
           weekday: "long",
@@ -237,7 +214,7 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
           month: "long",
           day: "numeric",
         });
-        await sendMail({
+        emailSent = await sendMail({
           to: current.Email,
           subject: `Interview Scheduled: JEE Mentor Application (${current.ApplicationId})`,
           text: `Dear ${current.FullName},\n\nWe would like to invite you for an interview for your mentor application (${current.ApplicationId}).\n\nDate: ${formattedDate}\nTime: ${interviewTime || "TBD"}\nMode: ${meetingMode || "Online"}\nLink/Location: ${meetingLink || "Will be shared prior to the call"}\n\nWe look forward to meeting you.\n\nBest regards,\nJEE Preparation Platform`,
@@ -259,20 +236,28 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
           `,
         });
       } else if (nextStatus === "Under Review") {
-        await sendMail({
+        emailSent = await sendMail({
           to: current.Email,
           subject: `Application Update: Under Review - ${current.ApplicationId}`,
           text: `Dear ${current.FullName},\n\nYour mentor application (${current.ApplicationId}) has moved to the Under Review stage. Our academic committee is reviewing your credentials.\n\nBest regards,\nJEE Preparation Platform`,
         });
       } else if (nextStatus === "Declined") {
-        await sendMail({
+        emailSent = await sendMail({
           to: current.Email,
           subject: `Update on your JEE Mentor Application (${current.ApplicationId})`,
           text: `Dear ${current.FullName},\n\nThank you for your interest in mentoring on the JEE Preparation Platform. After careful review, we regret to inform you that we cannot proceed with your application at this time.\n\nWe wish you all the best in your professional endeavors.\n\nBest regards,\nJEE Preparation Platform`,
         });
       }
-    } catch (e) {
-      console.warn("Status change email notice:", e.message);
+    } catch (error) {
+      emailSent = false;
+      emailWarning = "Application status was updated, but the email could not be sent. Check SMTP settings and server logs.";
+      console.error("Mentor application status email failed:", error);
+    }
+
+    if (emailSent === false && !emailWarning) {
+      emailWarning = process.env.SMTP_HOST
+        ? "Application status was updated, but the email could not be sent. Check SMTP settings and server logs."
+        : "Application status was updated, but no email was sent because SMTP_HOST is not configured in the runtime environment.";
     }
   }
 
@@ -294,11 +279,13 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
     userRoleUpdated,
     userAccountCreated,
     activationLinkGenerated: Boolean(activationLink),
+    emailSent,
+    emailWarning,
     application: updatedRow ? formatApplication(updatedRow) : null,
-    message: userAccountCreated
+    message: emailWarning || (userAccountCreated
       ? `Accepted! Created mentor account for ${current.FullName} and sent activation/password setup link.`
       : userRoleUpdated
       ? `Accepted! Role upgraded to Mentor for ${current.FullName} and activation link sent to ${current.Email}.`
-      : `Application updated to '${nextStatus}'.`,
+      : `Application updated to '${nextStatus}'.`),
   };
 });

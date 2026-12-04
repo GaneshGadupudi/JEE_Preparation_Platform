@@ -19,6 +19,7 @@ import {
   Sparkles,
   RotateCcw,
 } from "lucide-react";
+import QuestionRichText from "@/components/QuestionRichText";
 
 export default function MentorWrittenSolutions() {
   const [activeTab, setActiveTab] = useState("pending"); // "pending" | "assigned" | "completed"
@@ -380,8 +381,8 @@ export default function MentorWrittenSolutions() {
                     </div>
 
                     <div>
-                      <p className="line-clamp-4 text-xs sm:text-sm font-semibold text-[#18223c] leading-relaxed">
-                        {req.questionText}
+                      <p className="line-clamp-4 whitespace-pre-wrap text-xs sm:text-sm font-semibold text-[#18223c] leading-relaxed">
+                        <QuestionRichText>{req.questionText}</QuestionRichText>
                       </p>
                     </div>
 
@@ -484,7 +485,7 @@ export default function MentorWrittenSolutions() {
                     <div className="rounded-xl bg-[#f8fafc] p-3.5 sm:p-4 border border-[#e9eef5]">
                       <p className="text-xs font-bold text-[#64748b] mb-1">Original Question:</p>
                       <p className="text-xs sm:text-sm font-semibold text-[#1e293b] leading-relaxed whitespace-pre-wrap">
-                        {req.questionText}
+                        <QuestionRichText>{req.questionText}</QuestionRichText>
                       </p>
                       {req.hasQuestionImage && (
                         <div className="mt-3">
@@ -712,8 +713,8 @@ export default function MentorWrittenSolutions() {
                       </span>
                     </div>
 
-                    <p className="line-clamp-3 text-xs sm:text-sm font-semibold text-[#18223c]">
-                      {sol.questionText}
+                    <p className="line-clamp-3 whitespace-pre-wrap text-xs sm:text-sm font-semibold text-[#18223c]">
+                      <QuestionRichText>{sol.questionText}</QuestionRichText>
                     </p>
 
                     {sol.hasSolution && (
