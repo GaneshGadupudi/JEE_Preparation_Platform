@@ -12,11 +12,15 @@ const ghost = "inline-flex items-center justify-center gap-2 rounded-xl border b
 
 const reasons = ["Calculation mistake", "Concept not clear", "Read the question incorrectly", "Guess"];
 
-export default function StudyTask({ task, nextTitle, onBack, onAnswer, onWrong, onReason, onComplete }) {
+export default function StudyTask({ task, nextTitle, onBack, onAnswer, onWrong, onReason, onComplete, initialStage = "learn", overviewData = null }) {
   const [reason, setReason] = useState("");
   const content = chapterContent[task.chapterId];
+  const overviewContent = overviewData || content;
+  const formulas = (overviewContent?.formulas || []).map((formula) => Array.isArray(formula)
+    ? { name: formula[0], expression: formula[1] }
+    : formula);
   const questions = content?.questions || [];
-  const [stage, setStage] = useState("learn");
+  const [stage, setStage] = useState(initialStage);
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState(null);
   const [correct, setCorrect] = useState(0);
@@ -45,10 +49,11 @@ export default function StudyTask({ task, nextTitle, onBack, onAnswer, onWrong, 
   </div>;
 
   if (stage === "learn") return <div className="space-y-5">{header}{title}
-    {content ? <>
-      <section className={card}><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">OVERVIEW</p><p className="mt-3 text-sm leading-7 text-[#46516c]"><QuestionRichText>{content.overview}</QuestionRichText></p></section>
-      <section className={card}><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">IMPORTANT CONCEPTS</p><ul className="mt-3 space-y-3">{content.concepts.map((item) => <li key={item} className="flex gap-3 text-sm leading-6 text-[#46516c]"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7564ed]" /><QuestionRichText>{item}</QuestionRichText></li>)}</ul></section>
-      <section className={card}><div className="flex items-center gap-2"><Sigma size={16} className="text-[#7564ed]" /><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">KEY FORMULAS</p></div><div className="mt-3 divide-y divide-[#edf0f5]">{content.formulas.map(([name, formula]) => <div key={name} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6"><span className="text-xs font-bold text-[#73809b]">{name}</span><QuestionRichText className="rounded-lg bg-[#f6f5ff] px-3 py-1.5 text-sm font-semibold text-[#34405b]">{formula}</QuestionRichText></div>)}</div></section>
+    {overviewContent ? <>
+      <section className={card}><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">OVERVIEW</p><p className="mt-3 text-sm leading-7 text-[#46516c]"><QuestionRichText>{overviewContent.overview}</QuestionRichText></p></section>
+      <section className={card}><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">IMPORTANT CONCEPTS</p><ul className="mt-3 space-y-3">{(overviewContent.concepts || []).map((item) => <li key={item} className="flex gap-3 text-sm leading-6 text-[#46516c]"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7564ed]" /><QuestionRichText>{item}</QuestionRichText></li>)}</ul></section>
+      <section className={card}><div className="flex items-center gap-2"><Sigma size={16} className="text-[#7564ed]" /><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">KEY FORMULAS</p></div><div className="mt-3 divide-y divide-[#edf0f5]">{formulas.map(({ name, expression }) => <div key={name} className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6"><span className="text-xs font-bold text-[#73809b]">{name}</span><QuestionRichText className="rounded-lg bg-[#f6f5ff] px-3 py-1.5 text-sm font-semibold text-[#34405b]">{expression}</QuestionRichText></div>)}</div></section>
+      {overviewContent.keyPoints?.length > 0 && <section className={card}><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">POINTS TO REMEMBER</p><ul className="mt-3 space-y-3">{overviewContent.keyPoints.map((item) => <li key={item} className="flex gap-3 text-sm leading-6 text-[#46516c]"><span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#7564ed]" /><QuestionRichText>{item}</QuestionRichText></li>)}</ul></section>}
     </> : <section className={card}><BookOpen className="text-[#7564ed]" /><h2 className="mt-3 text-lg font-extrabold text-[#27314c]">Overview coming soon</h2><p className="mt-2 text-sm leading-6 text-[#73809b]">The summary, concepts and formulas for this chapter are being added. Use the handwritten notes for now.</p></section>}
     {task.file && <a href={`/Notes/${encodeURIComponent(task.file)}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-bold text-[#6958d2]"><BookOpen size={16} /> Open full handwritten notes (PDF)</a>}
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e4e8f1] pt-5"><span className="text-xs text-[#8994aa]">Short on time? Jump straight to the questions.</span><button onClick={() => setStage("practice")} className={primary}>Skip to practice <ChevronRight size={16} /></button></div>

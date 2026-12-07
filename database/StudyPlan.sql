@@ -21,6 +21,7 @@ CREATE TABLE dbo.StudyPlanTasks (
   SortOrder TINYINT NOT NULL,
   TaskType VARCHAR(10) NOT NULL CONSTRAINT CK_StudyPlanTasks_Type CHECK (TaskType IN ('chapter','mistakes','routine')),
   Title NVARCHAR(300) NOT NULL,
+  Recommendation NVARCHAR(500) NULL,
   Subject NVARCHAR(50) NULL,
   Category NVARCHAR(120) NULL,
   ChapterKey NVARCHAR(150) NULL,                -- e.g. 'Physics:Kinematics' (only for chapter tasks)
@@ -36,6 +37,8 @@ CREATE TABLE dbo.StudyPlanTasks (
 );
 IF COL_LENGTH(N'dbo.StudyPlanTasks', N'Category') IS NULL
   ALTER TABLE dbo.StudyPlanTasks ADD Category NVARCHAR(120) NULL;
+IF COL_LENGTH(N'dbo.StudyPlanTasks', N'Recommendation') IS NULL
+  ALTER TABLE dbo.StudyPlanTasks ADD Recommendation NVARCHAR(500) NULL;
 
 -- Chapters a student has finished at least once; the planner skips these until every chapter has been covered.
 IF OBJECT_ID(N'dbo.ChapterProgress', N'U') IS NULL

@@ -1,15 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Users, BookOpen, LogOut, Sun, Moon, ShieldCheck, BrainCircuit } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Users, BookOpen, LogOut, Sun, Moon, ShieldCheck, BrainCircuit, BarChart3, RefreshCw } from "lucide-react";
 import { useTheme } from "@/components/ThemeToggle";
 
-export default function AdminHeader({ currentTab = "mentor-applications" }) {
+export default function AdminHeader({
+  currentTab = "mentor-applications",
+  hasUnsavedChanges = false,
+  onSaveChanges,
+}) {
   const router = useRouter();
+  const pathname = usePathname();
   const [dark, setDark] = useTheme();
   const [adminUser, setAdminUser] = useState(null);
+  const [pendingNavigation, setPendingNavigation] = useState(null);
+  const [savingBeforeNavigation, setSavingBeforeNavigation] = useState(false);
+  const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
+  const pendingNavigationRef = useRef(pendingNavigation);
+  const bypassPopStateRef = useRef(false);
+  const allowUnloadRef = useRef(false);
+  hasUnsavedChangesRef.current = hasUnsavedChanges;
+  pendingNavigationRef.current = pendingNavigation;
+
+  useEffect(() => {
+    if (hasUnsavedChanges) allowUnloadRef.current = false;
+  }, [hasUnsavedChanges]);
 
   useEffect(() => {
     fetch("/api/auth/session")
@@ -18,6 +35,31 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
         if (data.user) setAdminUser(data.user);
       })
       .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    const warnBeforeUnload = (event) => {
+      if (allowUnloadRef.current || !hasUnsavedChangesRef.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    const guardBrowserBack = (event) => {
+      if (bypassPopStateRef.current) {
+        bypassPopStateRef.current = false;
+        return;
+      }
+      if (!hasUnsavedChangesRef.current) return;
+      event.stopImmediatePropagation();
+      bypassPopStateRef.current = true;
+      window.history.forward();
+      if (!pendingNavigationRef.current) setPendingNavigation({ historyBack: true });
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    window.addEventListener("popstate", guardBrowserBack, true);
+    return () => {
+      window.removeEventListener("beforeunload", warnBeforeUnload);
+      window.removeEventListener("popstate", guardBrowserBack, true);
+    };
   }, []);
 
   const handleLogout = async () => {
@@ -30,6 +72,49 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
     }
   };
 
+  const interceptNavigation = (event, href) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!hasUnsavedChanges || pathname === href) return;
+    event.preventDefault();
+    setPendingNavigation({ href });
+  };
+
+  const discardAndNavigate = () => {
+    const navigation = pendingNavigation;
+    setPendingNavigation(null);
+    allowUnloadRef.current = true;
+    if (navigation?.logout) handleLogout();
+    else if (navigation?.historyBack) {
+      bypassPopStateRef.current = true;
+      window.history.back();
+    } else if (navigation) router.push(navigation.href);
+  };
+
+  const saveAndNavigate = async () => {
+    setSavingBeforeNavigation(true);
+    try {
+      if (!(await onSaveChanges?.())) {
+        setPendingNavigation(null);
+        return;
+      }
+      const navigation = pendingNavigation;
+      setPendingNavigation(null);
+      allowUnloadRef.current = true;
+      if (navigation?.logout) await handleLogout();
+      else if (navigation?.historyBack) {
+        bypassPopStateRef.current = true;
+        window.history.back();
+      } else if (navigation) router.push(navigation.href);
+    } finally {
+      setSavingBeforeNavigation(false);
+    }
+  };
+
+  const requestLogout = () => {
+    if (hasUnsavedChanges) setPendingNavigation({ href: "/login", logout: true });
+    else handleLogout();
+  };
+
   const navItemClass = (tabName) => {
     const isActive = currentTab === tabName;
     return `flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
@@ -40,11 +125,12 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#dfe5ef] bg-white backdrop-blur-md">
+    <>
+      <header className="sticky top-0 z-40 border-b border-[#dfe5ef] bg-white backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         {/* Left: Brand & Admin Navigation */}
         <div className="flex items-center gap-6">
-          <Link href="/admin/dashboard" className="flex items-center gap-2.5">
+          <Link href="/admin/dashboard" onClick={(event) => interceptNavigation(event, "/admin/dashboard")} className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-base shadow-sm">
               J
             </span>
@@ -59,10 +145,11 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
             </div>
           </Link>
 
-          {/* Navigation with ONLY Mentor Applications and PYQ Review */}
+          {/* Admin tools */}
           <nav className="flex items-center gap-1.5 border-l border-[#dfe5ef] pl-4 sm:pl-6">
             <Link
               href="/admin/dashboard"
+              onClick={(event) => interceptNavigation(event, "/admin/dashboard")}
               className={navItemClass("mentor-applications")}
             >
               <Users size={15} />
@@ -71,6 +158,7 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
 
             <Link
               href="/admin/pyq"
+              onClick={(event) => interceptNavigation(event, "/admin/pyq")}
               className={navItemClass("pyq")}
             >
               <BookOpen size={15} />
@@ -78,10 +166,19 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
             </Link>
             <Link
               href="/admin/daily-practice"
+              onClick={(event) => interceptNavigation(event, "/admin/daily-practice")}
               className={navItemClass("daily-practice")}
             >
               <BrainCircuit size={15} />
               <span>Generate Questions</span>
+            </Link>
+            <Link
+              href="/admin/chapter-weightages"
+              onClick={(event) => interceptNavigation(event, "/admin/chapter-weightages")}
+              className={navItemClass("chapter-weightages")}
+            >
+              <BarChart3 size={15} />
+              <span>Chapter Weightage</span>
             </Link>
           </nav>
         </div>
@@ -112,7 +209,7 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
           {/* Logout Button */}
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={requestLogout}
             title="Log Out"
             className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#73809b] hover:border-[#dc8792] hover:bg-[#fff0f2] hover:text-[#bd4a5a] transition-all shadow-sm"
           >
@@ -120,7 +217,25 @@ export default function AdminHeader({ currentTab = "mentor-applications" }) {
           </button>
         </div>
       </div>
-    </header>
+      </header>
+      {pendingNavigation && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#18223c]/45 p-4" role="presentation">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="unsaved-changes-title" className="w-full max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-6 shadow-2xl">
+            <h2 id="unsaved-changes-title" className="text-lg font-extrabold text-[#18223c]">Unsaved Changes</h2>
+            <p className="mt-2 text-sm leading-6 text-[#73809b]">Save your chapter weightage changes before leaving this section?</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={discardAndNavigate} disabled={savingBeforeNavigation} className="rounded-xl border border-[#dfe5ef] px-4 py-2.5 text-xs font-bold text-[#46516b] hover:bg-[#f4f6fb] disabled:opacity-50">
+                Discard Changes
+              </button>
+              <button type="button" onClick={saveAndNavigate} disabled={savingBeforeNavigation} className="inline-flex items-center gap-2 rounded-xl bg-[#6366f1] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#5558dc] disabled:opacity-50">
+                {savingBeforeNavigation && <RefreshCw size={13} className="animate-spin" />}
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 

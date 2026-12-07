@@ -1,23 +1,12 @@
-import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { getAdmin } from "@/lib/admin";
 import { createGeneratedQuestions } from "@/lib/daily-practice-db";
-import { getTaxonomy } from "@/lib/pyq-db";
+import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
+import { getTopicContext } from "@/lib/pyq-db";
 import { validateMathContent } from "@/lib/question-math.mjs";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 const PROMPT_VERSION = "daily-practice-v1";
 const MAX_GENERATION_COUNT = 10;
-
-function findTopic(taxonomy, topicId) {
-  for (const subject of taxonomy) {
-    for (const chapter of subject.chapters) {
-      const topic = chapter.topics.find((entry) => entry.id === topicId);
-      if (topic) return { subject, chapter, topic };
-    }
-  }
-  return null;
-}
 
 function validateGeneratedQuestions(value, count) {
   if (!Array.isArray(value) || value.length !== count) {
@@ -81,10 +70,10 @@ function validateGeneratedQuestions(value, count) {
 }
 
 export async function POST(request) {
+  const startedAt = Date.now();
   try {
     if (!(await getAdmin())) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === "your_google_ai_studio_key_here") {
+    if (!hasGeminiApiKey()) {
       return NextResponse.json({ error: "AI generation is unavailable: GEMINI_API_KEY is not configured on the server." }, { status: 503 });
     }
     const body = await request.json();
@@ -98,29 +87,36 @@ export async function POST(request) {
       return NextResponse.json({ error: `Enter a positive whole number between 1 and ${MAX_GENERATION_COUNT}.` }, { status: 400 });
     }
     if (subtopic.length > 150) return NextResponse.json({ error: "Subtopic must be 150 characters or fewer." }, { status: 400 });
-    const topicContext = findTopic(await getTaxonomy(), topicId);
+    const topicLookupStartedAt = Date.now();
+    const topicContext = await getTopicContext(topicId);
+    const topicLookupMs = Date.now() - topicLookupStartedAt;
     if (!topicContext) return NextResponse.json({ error: "The selected topic was not found." }, { status: 400 });
 
     const difficultyRequest = [1, 2, 3].includes(Number(body.difficulty))
       ? `Use difficulty ${Number(body.difficulty)} for every question (1=Easy, 2=Medium, 3=Hard).`
       : "Choose a sensible difficulty from 1=Easy, 2=Medium, 3=Hard for each question.";
-    const client = new GoogleGenAI({ apiKey });
-    const response = await client.models.generateContent({
-      model: MODEL,
-      contents: [{
-        role: "user",
-        parts: [{ text: `Create exactly ${count} original JEE practice questions in valid JSON.
+    const generationStartedAt = Date.now();
+    const { response, model } = await generateWithGeminiFallback({
+      operation: "Daily Practice question generation",
+      request: {
+        contents: [{
+          role: "user",
+          parts: [{ text: `Create exactly ${count} original JEE practice questions in valid JSON.
 Curriculum: ${topicContext.subject.name} > ${topicContext.chapter.name} > ${topicContext.topic.name}${subtopic ? ` > ${subtopic}` : ""}.
 Target exam: ${["JEE Main", "JEE Advanced"].includes(body.targetExam) ? body.targetExam : "JEE Main"}.
 ${difficultyRequest}
-Each question must have a single unambiguous correct answer, exactly four distinct options, and an accurate step-by-step explanation. Avoid copying known exam/publisher question wording. Provide a short explanation for each option (why the correct choice is right and why each distractor is wrong).
+Each question must have a single unambiguous correct answer, exactly four distinct options, and a concise worked explanation of at most four steps. Avoid copying known exam/publisher question wording. Give each option a one-sentence explanation.
 Return a JSON object with a "questions" array. Each item must have: text, options (array of exactly four objects with text, isCorrect boolean, explanation), explanation, difficulty (1, 2, or 3), targetExam ("JEE Main" or "JEE Advanced"), learningObjective, tags (string array). Do not include markdown or extra fields.` }],
-      }],
-      config: {
-        responseMimeType: "application/json",
-        temperature: 0.7,
+        }],
+        config: {
+          responseMimeType: "application/json",
+          temperature: 0.7,
+          maxOutputTokens: count * 1000,
+          thinkingConfig: { thinkingLevel: "low" },
+        },
       },
     });
+    const generationMs = Date.now() - generationStartedAt;
     const raw = response.text?.trim();
     if (!raw) return NextResponse.json({ error: "The AI returned an empty response. Please retry." }, { status: 502 });
     let parsed;
@@ -132,13 +128,22 @@ Return a JSON object with a "questions" array. Each item must have: text, option
     }
     const questions = validateGeneratedQuestions(parsed.questions, count);
     const generationBatchId = crypto.randomUUID();
+    const persistenceStartedAt = Date.now();
     const ids = await createGeneratedQuestions({
       questions,
       topicId,
       subtopic,
       generationBatchId,
-      aiModel: MODEL,
+      aiModel: model,
       promptVersion: PROMPT_VERSION,
+    });
+    console.info("Daily Practice generation completed.", {
+      count: ids.length,
+      model,
+      topicLookupMs,
+      generationMs,
+      persistenceMs: Date.now() - persistenceStartedAt,
+      totalMs: Date.now() - startedAt,
     });
     return NextResponse.json({ generated: ids.length, ids, generationBatchId });
   } catch (error) {
@@ -146,7 +151,9 @@ Return a JSON object with a "questions" array. Each item must have: text, option
       status: error?.status,
       code: error?.code,
       message: error?.message,
+      attemptedModels: error?.attemptedModels,
     });
-    return NextResponse.json({ error: error?.message || "Unable to generate questions." }, { status: 502 });
+    const status = [429, 503].includes(Number(error?.status)) ? Number(error.status) : 502;
+    return NextResponse.json({ error: error?.message || "Unable to generate questions." }, { status });
   }
 }

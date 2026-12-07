@@ -6,6 +6,12 @@ import {
   setDailyPracticeStatus,
 } from "@/lib/daily-practice-db";
 import { getTaxonomy } from "@/lib/pyq-db";
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_IMAGE_SIZE_BYTES,
+  deleteSolutionImage,
+  saveSolutionImage,
+} from "@/lib/solutions-storage";
 
 function validQuestion(question) {
   const errors = [];
@@ -29,7 +35,34 @@ export async function PUT(request, { params }) {
   try {
     if (!(await getAdmin())) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     const id = Number((await params).id);
-    const { question } = await request.json();
+    let question;
+    let imageFile = null;
+    let clearSolutionImage = false;
+    if (request.headers.get("content-type")?.includes("multipart/form-data")) {
+      const formData = await request.formData();
+      const questionValue = formData.get("question");
+      try {
+        question = JSON.parse(typeof questionValue === "string" ? questionValue : "");
+      } catch {
+        return NextResponse.json({ error: "Invalid question data." }, { status: 400 });
+      }
+      const uploaded = formData.get("solutionImage");
+      if (uploaded !== null) {
+        if (typeof uploaded === "string" || uploaded.size < 1) {
+          return NextResponse.json({ error: "Choose an image file to upload." }, { status: 400 });
+        }
+        if (!ALLOWED_IMAGE_MIME_TYPES.includes(uploaded.type)) {
+          return NextResponse.json({ error: "Upload a JPG, PNG, WEBP, GIF, HEIC, or HEIF image." }, { status: 400 });
+        }
+        if (uploaded.size > MAX_IMAGE_SIZE_BYTES) {
+          return NextResponse.json({ error: "Solution photo exceeds the 15MB size limit." }, { status: 400 });
+        }
+        imageFile = uploaded;
+      }
+      clearSolutionImage = formData.get("clearSolutionImage") === "true";
+    } else {
+      ({ question } = await request.json());
+    }
     if (!Number.isSafeInteger(id) || id < 1 || !question || typeof question !== "object") {
       return NextResponse.json({ error: "Invalid question." }, { status: 400 });
     }
@@ -39,8 +72,33 @@ export async function PUT(request, { params }) {
     const topicExists = taxonomy.some((subject) => subject.chapters.some((chapter) =>
       chapter.topics.some((topic) => topic.id === Number(question.topicId))));
     if (!topicExists) return NextResponse.json({ error: "Selected topic is not in the curriculum." }, { status: 400 });
-    if (!(await getDailyPracticeQuestion(id))) return NextResponse.json({ error: "Question not found." }, { status: 404 });
-    await saveDailyPracticeQuestion(id, { ...question, topicId: Number(question.topicId), difficulty: Number(question.difficulty) });
+    const existing = await getDailyPracticeQuestion(id);
+    if (!existing) return NextResponse.json({ error: "Question not found." }, { status: 404 });
+
+    let savedImage = null;
+    try {
+      if (imageFile) {
+        try {
+          savedImage = await saveSolutionImage(imageFile, `daily-practice-${id}`);
+        } catch (error) {
+          if (error.message?.startsWith("Invalid image") || error.message?.includes("exceeds the 15MB size limit")) {
+            return NextResponse.json({ error: error.message }, { status: 400 });
+          }
+          throw error;
+        }
+      }
+      await saveDailyPracticeQuestion(
+        id,
+        { ...question, topicId: Number(question.topicId), difficulty: Number(question.difficulty) },
+        { solutionImage: savedImage, clearSolutionImage: clearSolutionImage && !savedImage },
+      );
+    } catch (error) {
+      if (savedImage) await deleteSolutionImage(savedImage.fileName);
+      throw error;
+    }
+    if (existing.solutionImageFileName && (savedImage || clearSolutionImage)) {
+      await deleteSolutionImage(existing.solutionImageFileName);
+    }
     return NextResponse.json({ ok: true, status: "PendingReview" });
   } catch (error) {
     console.error("Admin Daily Practice save failed:", error);

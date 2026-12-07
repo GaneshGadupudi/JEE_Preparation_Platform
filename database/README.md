@@ -39,9 +39,24 @@ Newly AI-generated Daily Practice questions have their options shuffled when sav
 | `Tests.sql` | `TestAttempts`, `TestAttemptAnswers`, `ContestRegistrations` | `jee-contest-active/history`, `jee-mock-active/history`, `jee-challenge`, `jee-time` |
 | `Engagement.sql` | `UserSettings`, `NotificationReads`, `MentorRequests` (worked through at `/admin/mentor-requests`) | `jee-theme`, `jee-notif-read` |
 | `PYQ.sql` | `PyqSubjects`, `PyqChapters` (category/order), `PyqTopics`, `PyqQuestions`, `PyqOptions`, `PyqAttempts` | – (question bank + student PYQ answers) |
-| `DailyPractice.sql` | `DailyPracticeSubtopics`, `DailyPracticeQuestions`, `DailyPracticeOptions`, `DailyPracticeAttempts` | – (AI-generated questions; separate from PYQs) |
+| `ChapterExamWeightages.sql` | `ChapterExamWeightages` | – (admin-managed expected questions per exam and chapter) |
+| `DailyPractice.sql` | `DailyPracticeSubtopics`, `DailyPracticeQuestions` (including optional handwritten solution images), `DailyPracticeOptions`, `DailyPracticeAttempts`, `DailyPracticeQuestionSetSnapshots` | – (AI-generated questions; daily question sets are snapshotted by India-local date) |
+| `ChapterOverviews.sql` | `ChapterOverviews` | – (shared, generated chapter and topic revision content) |
+
+Generate and persist missing chapter/topic overviews once with the configured Gemini model. The script skips stored
+overviews and can be safely re-run after an interrupted batch:
+
+```
+node --env-file=.env.local scripts/generate-chapter-overviews.mjs
+```
+
+`StudyPlan.sql` also adds the nullable `Recommendation` column to `StudyPlanTasks` for the explanation shown with each personalized task. Re-run the migration command above to apply this change to an existing database.
+
+Chapter exam-weightage estimates are initialized from the rounded mean number of questions per distinct year/shift in the available PYQ database. Missing paper data stays blank rather than being guessed; admin-entered whole-number values from 0 to 100 are saved as overrides and are never overwritten by the migration.
 
 ## Relationships
+
+`ChapterOverviews` stores shared content keyed to either a chapter or a topic; it is not user-owned.
 
 ```
 Users ─┬─ UserPreferences (1:1)          Users ─┬─ TestAttempts ── TestAttemptAnswers
@@ -51,6 +66,7 @@ Users ─┬─ UserPreferences (1:1)          Users ─┬─ TestAttempts ─�
        ├─ NotificationReads                     ├─ MentorRequests
        └─ PyqAttempts ── PyqQuestions ── PyqOptions
                               └── PyqTopics ── PyqChapters ── PyqSubjects
+                                                    └── ChapterExamWeightages
        └─ DailyPracticeAttempts ── DailyPracticeQuestions ── DailyPracticeOptions
                                       ├── PyqTopics
                                       └── DailyPracticeSubtopics

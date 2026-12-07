@@ -19,6 +19,8 @@ CREATE TABLE dbo.DailyPracticeQuestions (
   Difficulty TINYINT NOT NULL CONSTRAINT CK_DailyPracticeQuestions_Difficulty CHECK (Difficulty BETWEEN 1 AND 3),
   Status VARCHAR(16) NOT NULL CONSTRAINT DF_DailyPracticeQuestions_Status DEFAULT 'PendingReview'
     CONSTRAINT CK_DailyPracticeQuestions_Status CHECK (Status IN ('PendingReview','Approved','Published','Rejected')),
+  SolutionImageFileName NVARCHAR(255) NULL,
+  SolutionImageMimeType NVARCHAR(100) NULL,
   TargetExam NVARCHAR(30) NULL,
   MetadataJson NVARCHAR(MAX) NULL CONSTRAINT CK_DailyPracticeQuestions_Metadata CHECK (MetadataJson IS NULL OR ISJSON(MetadataJson) = 1),
   GenerationBatchId UNIQUEIDENTIFIER NULL,
@@ -33,6 +35,11 @@ CREATE TABLE dbo.DailyPracticeQuestions (
   CONSTRAINT FK_DailyPracticeQuestions_Subtopic_Topic
     FOREIGN KEY (SubtopicId, TopicId) REFERENCES dbo.DailyPracticeSubtopics(Id, TopicId)
 );
+
+IF COL_LENGTH(N'dbo.DailyPracticeQuestions', N'SolutionImageFileName') IS NULL
+  ALTER TABLE dbo.DailyPracticeQuestions ADD SolutionImageFileName NVARCHAR(255) NULL;
+IF COL_LENGTH(N'dbo.DailyPracticeQuestions', N'SolutionImageMimeType') IS NULL
+  ALTER TABLE dbo.DailyPracticeQuestions ADD SolutionImageMimeType NVARCHAR(100) NULL;
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_DailyPracticeQuestions_Published')
 CREATE INDEX IX_DailyPracticeQuestions_Published
@@ -62,3 +69,10 @@ CREATE TABLE dbo.DailyPracticeAttempts (
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_DailyPracticeAttempts_UserQuestion')
 CREATE INDEX IX_DailyPracticeAttempts_UserQuestion
   ON dbo.DailyPracticeAttempts (UserId, QuestionId, AttemptedAt DESC);
+
+IF OBJECT_ID(N'dbo.DailyPracticeQuestionSetSnapshots', N'U') IS NULL
+CREATE TABLE dbo.DailyPracticeQuestionSetSnapshots (
+  PracticeDate DATE NOT NULL CONSTRAINT PK_DailyPracticeQuestionSetSnapshots PRIMARY KEY,
+  QuestionsJson NVARCHAR(MAX) NOT NULL CONSTRAINT CK_DailyPracticeQuestionSetSnapshots_Json CHECK (ISJSON(QuestionsJson) = 1),
+  CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_DailyPracticeQuestionSetSnapshots_CreatedAt DEFAULT SYSUTCDATETIME()
+);

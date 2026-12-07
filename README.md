@@ -1,161 +1,175 @@
-# JEE Compass — Preparation Platform & Mentorship Network
+# JEE Compass
 
-A full-stack, enterprise-grade web application for JEE Main and JEE Advanced aspirants featuring adaptive practice, previous year questions (PYQ) review, written mentor solutions, mentor application lifecycle management, and a centralized administrative command center.
+JEE Compass is a study and mentorship platform for JEE aspirants. It combines a database-backed question bank, adaptive study planning, progress tracking, AI-assisted question generation, previous-year questions, and mentor support.
 
----
+## Features
 
-## 🛠 Tech Stack
+### Student experience
 
-- **Framework**: Next.js 15 (App Router with React 19)
-- **Styling**: Tailwind CSS & Lucide React
-- **Database**: Microsoft SQL Server (MS SQL Server 2025 / `SQLEXPRESS`)
-- **DB Driver**: `mssql` with `msnodesqlv8` (Windows Trusted Authentication / ODBC Driver 18)
-- **Authentication**: Custom Secure Cookie Session (`jee_session`) with role-based authorization (`admin`, `mentor`, `student`)
-- **Password Security**: `bcryptjs` salt & hashing
-- **File Storage**: Local persistent disk storage (`storage/resumes/`) with authenticated streaming routes
-- **Email Delivery**: `nodemailer` (SMTP or direct fallback)
+- **Personalized study plan:** Generates and updates daily tasks using the student's target exam date, available study hours, completed chapters, recent question performance, and selected target exam. The planner prioritizes weaker chapters and available chapter-weightage data, distributes work across Physics, Chemistry, and Mathematics, and changes focus between syllabus coverage, catch-up, and final revision. Daily tasks are capped at 10.
+- **Progress tracking:** Tracks study-plan tasks, chapter completion, question answers, test attempts, accuracy, study time, and streak-related activity.
+- **Daily Practice:** Students answer published, admin-reviewed questions. Questions are generated and managed by admins and can include explanations and per-option feedback.
+- **Practice Questions:** Search the published, admin-verified question bank by subject, chapter, and topic. Questions are presented one at a time.
+- **PYQ Practice:** Practice published previous-year questions, organized using the shared curriculum taxonomy.
+- **Math and science formatting:** Renders mathematical notation with KaTeX, including powers, subscripts, fractions, and roots; question text, options, and explanations use the same rich-text rendering.
+- **Tests and review:** Includes mock tests, weekly challenges, a personal mistake book, and performance summaries.
+- **Study circle:** Create or join a group using an invite code, invite other students, and compare weekly activity.
+- **AI Tutor:** Ask study questions using the configured Google Gemini API, with automatic fallback across the configured Gemini model list.
+- **Mentor support:** Request a written solution from a mentor and view responses in the student dashboard.
+- **Profile and preferences:** Save the student's target exams, preparation time, strengths, focus subjects, and other study-plan inputs.
 
----
+### Mentor experience
 
-## 🚀 Quick Start & Installation
+- Apply through a validated registration form and track the application's status.
+- Approved mentors can access the mentor dashboard, accept written-solution requests, and submit handwritten solution images.
+- Resume files are stored outside the public web directory and served through an authenticated route.
 
-### 1. Prerequisites
-- Node.js 18.x, 20.x, or 22.x
-- Microsoft SQL Server (`SQLEXPRESS` instance with Windows Authentication enabled)
-- ODBC Driver 18 for SQL Server installed on Windows
+### Admin experience
 
-### 2. Install Dependencies
+- **Mentor Applications:** Search and review applications, update their status, schedule interviews, add internal notes, and accept or decline applicants.
+- **Mentor Requests:** Review student requests for mentor support.
+- **PYQ Review:** Create and edit questions, assign them to the shared curriculum, validate answers, and publish or keep questions in draft.
+- **Generate Questions:** Generate original questions for a selected topic using Gemini. Generated questions are validated and reviewed before publication; one request can generate 1–10 questions. Configured Gemini models are tried in priority order when quota or availability errors occur.
+- **Chapter Weightage:** Search and filter chapters by subject, and edit expected question counts for JEE Main, JEE Advanced, and EAMCET. Values are used by the personalized study planner. Where official PYQ records are available, initial averages are calculated per distinct paper year/shift; missing paper data remains blank rather than being estimated.
+- **Daily Practice review:** Review generated questions with rendered math previews, approve or reject them, publish all approved questions together, and optionally attach a handwritten solution image for students.
+- **Account and platform controls:** Admin routes and APIs enforce role-based access.
+
+## Curriculum
+
+Physics, Chemistry, and Mathematics share one canonical subject/category/chapter/topic taxonomy across practice, PYQs, progress, and admin tools. The taxonomy is defined in [`lib/curriculum.mjs`](lib/curriculum.mjs) and synchronized to the database by `scripts/setup-pyq.mjs`.
+
+The database migration creates the schema, not a pre-populated question bank. Admins must add or import questions, map them to the curriculum, review them, and publish them before students can practice them. See [`database/README.md`](database/README.md) for table details and data-management notes.
+
+## Tech stack
+
+- **Application:** Next.js 15 App Router, React 19
+- **Styling and icons:** Tailwind CSS 4, Lucide React
+- **Database:** Microsoft SQL Server using `mssql` and `msnodesqlv8`
+- **Authentication:** Database-backed accounts, bcrypt password hashes, secure session cookies, and role-based authorization for students, mentors, and admins
+- **Math rendering:** KaTeX
+- **AI:** Google Gemini through `@google/genai`, with a bounded, configurable model fallback chain
+- **Email:** Nodemailer (SMTP configuration is optional)
+- **Resume and solution images:** Local persistent storage, with authenticated delivery for protected files
+
+## Requirements
+
+- Node.js 20.6 or later (Node.js 22 recommended)
+- Microsoft SQL Server
+- On Windows, the Microsoft ODBC Driver 18 for SQL Server; the default SQL connection uses Windows Trusted Authentication
+- A Google Gemini API key to use AI Tutor and AI question generation
+
+## Local setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create a project-root `.env.local` file. Do not commit this file or put real credentials in a checked-in example file.
+
+   ```env
+   MSSQL_SERVER=localhost
+   MSSQL_INSTANCE=SQLEXPRESS
+   MSSQL_ODBC_DRIVER=ODBC Driver 18 for SQL Server
+   MSSQL_DATABASE=JEE_Preparation_Platform
+
+   # Use a unique random value of at least 32 characters.
+   AUTH_SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters
+
+   # Used to provision the initial admin account.
+   ADMIN_EMAIL=admin@example.com
+   ADMIN_PASSWORD=replace-with-a-strong-password
+
+   APP_URL=http://localhost:3000
+
+   # Optional: email delivery for password reset and platform notifications.
+   SMTP_HOST=
+   SMTP_PORT=587
+   SMTP_USER=
+   SMTP_PASS=
+   MAIL_FROM=
+
+   # Required for AI Tutor and AI question generation.
+   GEMINI_API_KEY=
+   # Optional primary model and ordered fallback models (at most four models are attempted).
+   GEMINI_MODEL=gemini-3.6-flash
+   GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite
+   ```
+
+   Configure SMTP if the application needs to send email. Without `GEMINI_API_KEY`, AI Tutor and AI question generation are unavailable. Gemini model fallback is attempted for quota, unavailable-model, and service-overload errors; each model is called at most once per request. Other providers are not currently enabled.
+
+3. Create the `JEE_Preparation_Platform` database in SQL Server, then apply the idempotent migrations:
+
+   ```bash
+   node --env-file=.env.local scripts/migrate-db.mjs
+   ```
+
+4. Synchronize the canonical curriculum taxonomy:
+
+   ```bash
+   node --env-file=.env.local scripts/setup-pyq.mjs
+   ```
+
+5. Provision the initial administrator account:
+
+   ```bash
+   node --env-file=.env.local scripts/seed-admin.mjs
+   ```
+
+   The password is stored as a bcrypt hash. Keep the admin password and all API, session, and SMTP secrets private.
+
+6. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open [http://localhost:3000](http://localhost:3000). Students, mentors, and admins use the shared `/login` page; successful login redirects each role to its dashboard.
+
+## Main routes
+
+| Route | Purpose |
+|---|---|
+| `/` | Public landing page |
+| `/signup` | Student account registration |
+| `/login` | Shared student, mentor, and admin login |
+| `/reset-password` | Password reset flow |
+| `/dashboard` | Student study, practice, tests, community, and progress |
+| `/mentor/register` | Mentor application form |
+| `/mentor/application-status` | Mentor application status lookup |
+| `/mentor/dashboard` | Mentor workspace and written solutions |
+| `/admin/dashboard` | Mentor application management |
+| `/admin/mentor-requests` | Student mentor-request management |
+| `/admin/pyq` | PYQ question bank review |
+| `/admin/daily-practice` | AI-generated Daily Practice question review |
+| `/admin/chapter-weightages` | Exam-specific chapter question estimates |
+
+## Database and migrations
+
+`scripts/migrate-db.mjs` applies the SQL files in `database/` in dependency order. The scripts are designed to be safe to run again after schema changes. The main tables cover users and preferences, study plans and progress, practice answers and mistakes, mock/contest attempts, PYQs, Daily Practice, chapter exam weightages, study circles, mentor workflows, and password resets.
+
+For table ownership, relationships, API data flows, and optional one-time data scripts, see [`database/README.md`](database/README.md).
+
+Resume files and other protected uploads are stored under `storage/`. Use persistent storage and appropriate backups when deploying; do not expose this directory as a public static asset directory.
+
+## Development and verification
+
 ```bash
-npm install
+npm run dev       # Start the development server
+npm run lint      # Run the configured Next.js lint command
+node --test lib/plan.test.mjs lib/chapter-weightage-validation.test.mjs
+npm run build     # Generate dark-mode CSS and create a production build
+npm start         # Serve the production build
 ```
 
-### 3. Environment Variables
-Ensure `.env.local` exists in the project root with the following configuration:
-```env
-# Database Configuration
-MSSQL_SERVER=localhost
-MSSQL_INSTANCE=SQLEXPRESS
-MSSQL_DATABASE=JEE_Preparation_Platform
-MSSQL_ODBC_DRIVER=ODBC Driver 18 for SQL Server
+Database-backed workflow scripts require a configured local/test database. For example:
 
-# Admin Configuration
-ADMIN_EMAIL=admin@jeecompass.com
-
-# SMTP Email Configuration
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your_email@gmail.com
-SMTP_PASS=your_app_password
-MAIL_FROM="JEE Compass <your_email@gmail.com>"
-APP_URL=http://localhost:3000
-```
-`.env.example` is only a template; Next.js does not load it. Put your real SMTP settings in the project-root `.env.local` file and restart the app. For Gmail, use an App Password. If `SMTP_HOST` is missing, the app will not send email and will report that in the server log and admin response.
-
-### 4. Database Setup & Migration
-Execute the migration script located at `database/MentorApplications.sql` against your `JEE_Preparation_Platform` database:
-- Updates `dbo.Users` constraint `CK_Users_Role` to support `'student'`, `'mentor'`, and `'admin'`.
-- Creates `dbo.MentorApplications` with applicant contact details, academic credentials, teaching experience, preferred mentoring mode, resume metadata, interview scheduling details, and internal admin notes.
-
-You can run this migration via SQL Server Management Studio (SSMS) or using the migration script:
 ```bash
-node scripts/migrate-mentor-applications.mjs
-```
-
-### 5. Admin Account Provisioning
-Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in your ignored `.env.local` file, then provision the administrator account into `dbo.Users`:
-```bash
-node --env-file=.env.local scripts/seed-admin.mjs
-```
-The database stores a bcrypt password hash, never the plaintext password. If the account already exists, omitting `ADMIN_PASSWORD` preserves its current password.
-
----
-
-## 🧭 Key Routes & Features
-
-### 1. Landing Page (`/`)
-- Clearly visible **"Register as a Mentor"** button in the hero section.
-- Dedicated **"Mentorship Network"** banner section highlighting benefits and offering one-click access to registration (`/mentor/register`) and application tracking (`/mentor/application-status`).
-
-### 2. Mentor Registration (`/mentor/register`)
-- Responsive multi-section registration form with client and server-side validation.
-- Fields:
-  - Full Name, Email, Phone
-  - Highest Qualification, College/Institution, Current Profession
-  - Total Experience (years), Areas of Expertise / Subjects
-  - Professional Bio, Teaching / Mentoring Experience
-  - Preferred Mentoring Mode (`Online`, `Offline`, `Hybrid`)
-  - Target Exam Focus (`JEE Main`, `JEE Advanced`, `Both`)
-  - Weekly Availability Hours (e.g. 5, 10, 15, 20+ hrs)
-  - LinkedIn Profile URL
-  - Drag-and-drop Resume Upload (PDF up to 5MB, with magic bytes and MIME validation).
-- Submissions generate a unique Application ID (e.g., `APP-2026-XXXXX`), insert status `Pending`, securely store the resume file in `storage/resumes/`, and send a confirmation email.
-
-### 3. Application Status Tracker (`/mentor/application-status`)
-- Allows applicants to look up their current status by **Application ID** or **Registered Email**.
-- Visual step progression:
-  1. Application Submitted (`Pending`)
-  2. Credential Evaluation (`Under Review`)
-  3. Technical Interview (`Interview Scheduled`)
-  4. Verified & Onboarded (`Accepted`)
-- Real-time display of interview date, time, mode, and meeting links when scheduled.
-
-### 4. Admin Command Center (`/admin/dashboard` & `/admin/pyq`)
-- **Consistent Admin Navbar** (`components/AdminHeader.jsx`):
-  - Visible and identical across all admin sections (Mentor Applications and PYQ Review).
-  - Navigation contains **strictly only two options**:
-    1. **Mentor Applications** (`/admin/dashboard`)
-    2. **PYQ Review** (`/admin/pyq`)
-  - **Light/Dark Mode Toggle**: Dedicated sun/moon toggle button integrated into the admin header, persisting via `localStorage` and `html[data-theme]` across page transitions and reloads.
-  - No Student Dashboard or Doubt Requests links are present.
-- **Mentor Applications Management**:
-  - **Metric Cards**: Total, Pending, Under Review, Interview Scheduled, Accepted, Declined.
-  - **Search, Filter & Sort**: Live search, status tabs, experience and date sorting.
-  - **Application Detail Modal**: Complete background inspection, pedagogical experience, target exams.
-  - **Secure Resume Access**: Authenticated PDF streaming route (`/api/admin/mentor-applications/[id]/resume`).
-  - **Lifecycle Actions**: Move to Under Review, Schedule Interview modal with meeting link, Accept & grant mentor role, Decline, and Private Admin Notes.
-- **Curriculum PYQ Review**:
-  - Admin header with theme toggle and navigation.
-  - Compare questions against official NTA papers, edit options, verify answers, and publish/draft questions.
-
-### 5. Unified Role-Based Authentication (`/login`)
-All user roles (Students, Mentors, and Administrators) log in via the single login portal at `/login`:
-- `admin` $\rightarrow$ automatically redirected to `/admin/dashboard`
-- `mentor` $\rightarrow$ automatically redirected to `/mentor/dashboard`
-- `student` $\rightarrow$ automatically redirected to `/dashboard`
-- Protected routes enforce authorization both in the frontend and at the backend API layer (`lib/admin.js`). Non-admin attempts to access `/admin/*` or `/api/admin/*` receive HTTP 403 Forbidden.
-
-### 6. Database Cleanup Script
-To reset and clear test data while preserving user accounts, admin authentication, and curriculum taxonomy:
-```bash
-node scripts/clear-data.mjs
-```
-
----
-
-## 🧪 Testing & Verification
-
-Run the automated end-to-end database and workflow test:
-```bash
-node scripts/test-mentor-admin-flow.mjs
-```
-
-Run the live HTTP API suite against `http://localhost:3000`:
-```bash
+node --env-file=.env.local scripts/test-mentor-admin-flow.mjs
+node --env-file=.env.local scripts/test-written-solutions-flow.mjs
+node --env-file=.env.local scripts/test-daily-practice-and-mentor-nav.mjs
 node --env-file=.env.local scripts/test-http-apis.mjs
 ```
-The HTTP test uses `ADMIN_EMAIL` and `ADMIN_PASSWORD` from `.env.local`; run it only against a local test instance and database.
 
-Run the full Next.js production build:
-```bash
-npm run build
-```
-
----
-
-## 🔒 Security Summary
-
-1. **No Plaintext Passwords**: All user and admin passwords are encrypted with `bcrypt` (10 salt rounds).
-2. **Private File Storage**: Resumes are stored in the server's root `storage/resumes/` folder outside the public web root. Access is gated through the authenticated admin streaming handler `/api/admin/mentor-applications/[id]/resume`.
-3. **Server-Side Authorization**: API routes use `adminRoute` wrapper verifying `session.role === 'admin'` or matching `ADMIN_EMAIL`.
-4. **Input Sanitization & Parameterized Queries**: All database operations use parameterized `@input` parameters via `mssql` to eliminate SQL injection vulnerabilities.
-
+Run these workflow tests only against a local or dedicated test database, not production.

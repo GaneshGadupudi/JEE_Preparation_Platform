@@ -32,18 +32,34 @@ export default function AdminDailyPracticePage() {
     : "";
 
   const load = useCallback(async (nextStatus) => {
-    const response = await fetch(`/api/admin/daily-practice?status=${nextStatus}&page=${page}`);
-    if (response.status === 401 || response.status === 403) {
-      setAccess("denied");
-      return;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    try {
+      const response = await fetch(`/api/admin/daily-practice?status=${nextStatus}&page=${page}`, { signal: controller.signal });
+      if (response.status === 401 || response.status === 403) {
+        setAccess("denied");
+        return;
+      }
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage({ error: true, text: result.error || "Unable to load questions." });
+        setAccess((current) => current === "ok" ? "ok" : "error");
+        return;
+      }
+      setData(result);
+      setMessage(null);
+      setAccess("ok");
+    } catch (error) {
+      setMessage({
+        error: true,
+        text: error.name === "AbortError"
+          ? "Loading questions timed out. Check the database connection and try again."
+          : "Unable to reach the Daily Practice service. Check the server and try again.",
+      });
+      setAccess((current) => current === "ok" ? "ok" : "error");
+    } finally {
+      clearTimeout(timeoutId);
     }
-    const result = await response.json();
-    if (!response.ok) {
-      setMessage({ error: true, text: result.error || "Unable to load questions." });
-      return;
-    }
-    setData(result);
-    setAccess("ok");
   }, [page]);
 
   useEffect(() => { load(status); }, [load, status, page]);
@@ -75,6 +91,33 @@ export default function AdminDailyPracticePage() {
       } else {
         setEditing(null);
         setMessage({ text: successText });
+        await load(status);
+      }
+    } catch {
+      setMessage({ error: true, text: "Request failed. Please try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveQuestion(question, solutionImage, clearSolutionImage) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const formData = new FormData();
+      formData.append("question", JSON.stringify(question));
+      if (solutionImage) formData.append("solutionImage", solutionImage);
+      if (clearSolutionImage) formData.append("clearSolutionImage", "true");
+      const response = await fetch(`/api/admin/daily-practice/${question.id}`, {
+        method: "PUT",
+        body: formData,
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage({ error: true, text: [result.error, ...(result.problems || [])].join(" • ") });
+      } else {
+        setEditing(null);
+        setMessage({ text: "Saved for re-review." });
         await load(status);
       }
     } catch {
@@ -143,6 +186,15 @@ export default function AdminDailyPracticePage() {
 
   if (access === "loading") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] text-sm text-[#73809b]">Loading...</main>;
   if (access === "denied") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] p-6"><section className="max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-8 text-center"><h1 className="text-2xl font-extrabold text-[#18223c]">Admin only</h1><p className="mt-3 text-sm text-[#73809b]">Log in with the admin account to manage Daily Practice questions.</p><Link href="/login" className="mt-6 inline-flex rounded-xl bg-[#6366f1] px-5 py-3 text-sm font-bold text-white">Go to login</Link></section></main>;
+  if (access === "error") return (
+    <main className="grid min-h-screen place-items-center bg-[#f7f8fc] p-6">
+      <section className="max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-8 text-center">
+        <h1 className="text-2xl font-extrabold text-[#18223c]">Daily Practice did not load</h1>
+        <p role="alert" className="mt-3 text-sm text-[#bd4a5a]">{message?.text || "Unable to load questions."}</p>
+        <button className="mt-6 rounded-xl bg-[#6366f1] px-5 py-3 text-sm font-bold text-white" onClick={() => { setMessage(null); setAccess("loading"); load(status); }}>Try again</button>
+      </section>
+    </main>
+  );
 
   return (
     <div className="min-h-screen bg-[#f7f8fc] antialiased">
@@ -217,7 +269,7 @@ export default function AdminDailyPracticePage() {
                 subtopics={data.subtopics}
                 busy={busy}
                 onCancel={() => setEditing(null)}
-                onSave={(question) => runAction(`/api/admin/daily-practice/${question.id}`, "PUT", { question }, "Saved as pending review.")}
+                onSave={saveQuestion}
               />
             </div>
           )}
@@ -278,8 +330,41 @@ function QuestionEditor({ question, topics, subtopics, busy, onCancel, onSave })
     difficulty: Number(question.difficulty),
     options: question.options.map((option) => ({ ...option })),
   });
+  const [solutionImage, setSolutionImage] = useState(null);
+  const [solutionImagePreview, setSolutionImagePreview] = useState(null);
+  const [clearSolutionImage, setClearSolutionImage] = useState(false);
+  const [solutionImageError, setSolutionImageError] = useState("");
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const editOption = (index, patch) => update({ options: draft.options.map((option, optionIndex) => optionIndex === index ? { ...option, ...patch } : option) });
+  useEffect(() => () => {
+    if (solutionImagePreview?.startsWith("blob:")) URL.revokeObjectURL(solutionImagePreview);
+  }, [solutionImagePreview]);
+
+  const selectSolutionImage = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"].includes(file.type)) {
+      setSolutionImageError("Upload a JPG, PNG, WEBP, GIF, HEIC, or HEIF image.");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setSolutionImageError("Solution photo exceeds the 15MB size limit.");
+      return;
+    }
+    setSolutionImageError("");
+    setSolutionImage(file);
+    setSolutionImagePreview(URL.createObjectURL(file));
+    setClearSolutionImage(false);
+  };
+
+  const removeSolutionImage = () => {
+    setSolutionImage(null);
+    setSolutionImagePreview(null);
+    setClearSolutionImage(true);
+    setSolutionImageError("");
+  };
+
   return (
     <section className="space-y-3 rounded-2xl border-2 border-[#a89bea] bg-white p-5">
       <h2 className="text-lg font-extrabold text-[#18223c]">Edit question #{draft.id}</h2>
@@ -295,22 +380,71 @@ function QuestionEditor({ question, topics, subtopics, busy, onCancel, onSave })
         <input className={field} list={`subtopics-${draft.id}`} maxLength={150} value={draft.subtopic || ""} onChange={(event) => update({ subtopic: event.target.value })} />
         <datalist id={`subtopics-${draft.id}`}>{subtopics.filter((item) => item.topicId === Number(draft.topicId)).map((item) => <option key={item.id} value={item.name} />)}</datalist>
       </label>
-      <label className={label}>Question<textarea className={field} rows={4} value={draft.text} onChange={(event) => update({ text: event.target.value })} /></label>
+      <MathEditorField title="Question" value={draft.text} rows={4} onChange={(text) => update({ text })} />
       {draft.options.map((option, index) => <div key={index} className="grid gap-2 sm:grid-cols-[auto_1fr_2fr]">
         <label className="flex items-center gap-2 text-xs font-bold"><input type="radio" name={`correct-${draft.id}`} checked={option.isCorrect} onChange={() => update({ options: draft.options.map((item, itemIndex) => ({ ...item, isCorrect: itemIndex === index })) })} /> Correct</label>
         <input className={field} value={option.text} onChange={(event) => editOption(index, { text: event.target.value })} aria-label={`Option ${index + 1}`} />
         <input className={field} value={option.explanation || ""} onChange={(event) => editOption(index, { explanation: event.target.value })} placeholder="Why this option is correct / incorrect" aria-label={`Option ${index + 1} explanation`} />
+        <details className="text-xs text-[#73809b] sm:col-start-2">
+          <summary className="cursor-pointer font-bold">Preview option math</summary>
+          <div className="mt-1 whitespace-pre-wrap rounded-lg bg-[#f7f8fc] p-2"><QuestionRichText>{option.text}</QuestionRichText></div>
+        </details>
+        <details className="text-xs text-[#73809b] sm:col-start-3">
+          <summary className="cursor-pointer font-bold">Preview explanation math</summary>
+          <div className="mt-1 whitespace-pre-wrap rounded-lg bg-[#f7f8fc] p-2"><QuestionRichText>{option.explanation || ""}</QuestionRichText></div>
+        </details>
       </div>)}
-      <label className={label}>Correct-answer explanation<textarea className={field} rows={4} value={draft.explanation} onChange={(event) => update({ explanation: event.target.value })} /></label>
+      <MathEditorField title="Correct-answer explanation" value={draft.explanation} rows={5} onChange={(explanation) => update({ explanation })} />
+      <div className="space-y-2 rounded-xl border border-[#e4e8f1] bg-[#fafbfe] p-3">
+        <p className="text-xs font-bold text-[#46516b]">Handwritten solution image</p>
+        <p className="text-xs leading-5 text-[#73809b]">When saved and published, this image is shown instead of the written explanation. The text remains editable and is used if the image is removed.</p>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif"
+          onChange={selectSolutionImage}
+          aria-label="Upload handwritten solution image"
+          className="block w-full text-xs text-[#59647d] file:mr-3 file:rounded-lg file:border-0 file:bg-[#f0edff] file:px-3 file:py-2 file:text-xs file:font-bold file:text-[#5e4bc1]"
+        />
+        {solutionImageError && <p role="alert" className="text-xs text-[#bd4a5a]">{solutionImageError}</p>}
+        {(solutionImagePreview || (question.solutionImageUrl && !clearSolutionImage)) && (
+          <div className="space-y-2">
+            <img
+              src={solutionImagePreview || question.solutionImageUrl}
+              alt="Handwritten solution preview"
+              className="max-h-96 max-w-full rounded-lg border border-[#dfe5ef] object-contain"
+            />
+            <button type="button" className="text-xs font-bold text-[#bd4a5a]" onClick={removeSolutionImage}>Remove image and use written explanation</button>
+          </div>
+        )}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={label}>Difficulty<select className={field} value={draft.difficulty} onChange={(event) => update({ difficulty: Number(event.target.value) })}><option value={1}>Easy</option><option value={2}>Medium</option><option value={3}>Hard</option></select></label>
         <label className={label}>Target exam<select className={field} value={draft.targetExam || "JEE Main"} onChange={(event) => update({ targetExam: event.target.value })}><option>JEE Main</option><option>JEE Advanced</option></select></label>
       </div>
       <div className="flex gap-2">
-        <button disabled={busy} className={`${button} bg-[#6366f1] text-white`} onClick={() => onSave(draft)}>Save for re-review</button>
+        <button disabled={busy} className={`${button} bg-[#6366f1] text-white`} onClick={() => onSave(draft, solutionImage, clearSolutionImage)}>Save for re-review</button>
         <button disabled={busy} className={`${button} border border-[#dfe5ef] text-[#46516b]`} onClick={onCancel}>Cancel</button>
       </div>
       <p className="text-xs text-[#73809b]">Saving edits returns the question to Pending Review.</p>
     </section>
   );
+}
+
+function MathEditorField({ title, value, rows, onChange }) {
+  return <label className={label}>{title}
+    <div className="mt-1 grid gap-2 lg:grid-cols-2">
+      <textarea
+        className="w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-2.5 text-sm"
+        rows={rows}
+        value={value || ""}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      <div className="min-h-24 rounded-xl border border-[#e4e8f1] bg-[#f7f8fc] p-3">
+        <p className="mb-2 text-[10px] font-extrabold uppercase tracking-wide text-[#8993ac]">Rendered preview</p>
+        <div className="whitespace-pre-wrap text-sm leading-6 text-[#46516b]">
+          {value ? <QuestionRichText>{value}</QuestionRichText> : <span className="text-[#a0a8b9]">Preview appears here as you type.</span>}
+        </div>
+      </div>
+    </div>
+  </label>;
 }

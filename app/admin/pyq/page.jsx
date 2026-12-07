@@ -131,7 +131,7 @@ function Editor({ initial, taxonomy, topicInfo, busy, onSave, onPublish, onCance
   return <section className="space-y-3 rounded-2xl border-2 border-[#a89bea] bg-white p-5">
     <h2 className="text-lg font-extrabold text-[#18223c]">{q.id ? `Edit question #${q.id}` : "New question"}</h2>
     <div className="grid gap-3 sm:grid-cols-4">
-      <label className={label}>Exam<select className={field} value={q.exam} onChange={(e) => set({ exam: e.target.value })}><option>JEE Main</option><option>JEE Advanced</option></select></label>
+      <label className={label}>Exam<select className={field} value={q.exam} onChange={(e) => set({ exam: e.target.value })}><option>JEE Main</option><option>JEE Advanced</option><option>EAMCET</option></select></label>
       <label className={label}>Year<input type="number" className={field} value={q.year} onChange={(e) => set({ year: e.target.value })} /></label>
       <label className={label}>Shift<input className={field} value={q.shift} placeholder="2024 Jan 27 Shift 1" onChange={(e) => set({ shift: e.target.value })} /></label>
       <label className={label}>Official question ID<input className={field} value={q.sourceQuestionId} onChange={(e) => set({ sourceQuestionId: e.target.value })} /></label>
