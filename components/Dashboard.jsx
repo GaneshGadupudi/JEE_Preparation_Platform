@@ -787,20 +787,7 @@ function DashboardApp() {
         <p className="mt-2 text-sm text-[#73809b]">Ask your own questions, continue with follow-ups, or attach a photo of a question.</p>
       </div>
       <Card className="max-w-3xl bg-gradient-to-b from-[#f4f1ff] to-white">
-        <AiTutor key="standalone">
-          <div className="mt-5 border-t border-[#e6e1f7] pt-4">
-            <p className="mb-2 text-xs font-bold text-[#59647d]">Need a handwritten solution for the current practice question?</p>
-            <RequestWrittenSolutionButton
-              question={currentQuestion?.text || ""}
-              subject={currentQuestion?.subject || ""}
-              chapter={currentQuestion?.chapter || ""}
-              options={currentQuestion?.options || []}
-              writtenSolutions={writtenSolutions}
-              onSolutionRequested={(newReq) => setWrittenSolutions((prev) => [newReq, ...prev])}
-              onViewSolutions={() => go("mentor-solutions")}
-            />
-          </div>
-        </AiTutor>
+        <AiTutor key="standalone" />
       </Card>
     </div>
   );
@@ -971,6 +958,7 @@ function DashboardApp() {
               subject: currentQuestion.subject,
               chapter: currentQuestion.chapter,
               text: currentQuestion.text,
+              hint: currentQuestion.hint,
               options: currentQuestion.options,
               answer: practiceResult !== null ? practiceResult.correctOption : undefined,
             }}

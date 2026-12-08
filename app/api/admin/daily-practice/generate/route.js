@@ -4,6 +4,7 @@ import { createGeneratedQuestions } from "@/lib/daily-practice-db";
 import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
 import { getTopicContext } from "@/lib/pyq-db";
 import { validateMathContent } from "@/lib/question-math.mjs";
+import { normalizeQuestionHint } from "@/lib/question-hints.mjs";
 import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 
 const PROMPT_VERSION = "daily-practice-v1";
@@ -17,6 +18,7 @@ function validateGeneratedQuestions(value, count) {
   return value.map((question, index) => {
     const text = String(question?.text || "").trim();
     const explanation = String(question?.explanation || "").trim();
+    const hint = normalizeQuestionHint(question?.hint);
     if (text.length < 15 || text.length > 10000 || !explanation || explanation.length > 20000) {
       throw new Error(`Generated question ${index + 1} has missing or invalid text/explanation.`);
     }
@@ -39,6 +41,7 @@ function validateGeneratedQuestions(value, count) {
     const mathFields = [
       ["question", text],
       ["correct explanation", explanation],
+      ["hint", hint],
       ...options.flatMap((option, optionIndex) => [
         [`option ${optionIndex + 1}`, option.text],
         [`option ${optionIndex + 1} explanation`, option.explanation],
@@ -58,6 +61,7 @@ function validateGeneratedQuestions(value, count) {
     return {
       text,
       explanation,
+      hint,
       options,
       difficulty,
       targetExam: ["JEE Main", "JEE Advanced"].includes(question.targetExam) ? question.targetExam : null,
@@ -110,13 +114,13 @@ export async function POST(request) {
 Curriculum: ${topicContext.subject.name} > ${topicContext.chapter.name} > ${topicContext.topic.name}${subtopic ? ` > ${subtopic}` : ""}.
 Target exam: ${["JEE Main", "JEE Advanced"].includes(body.targetExam) ? body.targetExam : "JEE Main"}.
 ${difficultyRequest}
-Each question must have a single unambiguous correct answer, exactly four distinct options, and a concise worked explanation of at most four steps. Avoid copying known exam/publisher question wording. Give each option a one-sentence explanation.
-Return a JSON object with a "questions" array. Each item must have: text, options (array of exactly four objects with text, isCorrect boolean, explanation), explanation, difficulty (1, 2, or 3), targetExam ("JEE Main" or "JEE Advanced"), learningObjective, tags (string array). Do not include markdown or extra fields.` }],
+Each question must have a single unambiguous correct answer, exactly four distinct options, a concise worked explanation of at most four steps, and a relevant hint of 1-2 sentences. A hint should guide the student's first reasoning step without revealing the answer, naming the correct option, or repeating the explanation. For chemistry, use valid atom-by-atom formula notation with one subscript per atom (for example C_{2}H_{5}); never combine multiple atoms in one subscript (C_{2H}_{5}), and preserve element capitalization (Al, not AI). Avoid copying known exam/publisher question wording. Give each option a one-sentence explanation.
+Return a JSON object with a "questions" array. Each item must have: text, options (array of exactly four objects with text, isCorrect boolean, explanation), explanation, hint, difficulty (1, 2, or 3), targetExam ("JEE Main" or "JEE Advanced"), learningObjective, tags (string array). Do not include markdown or extra fields.` }],
         }],
         config: {
           responseMimeType: "application/json",
           temperature: 0.7,
-          maxOutputTokens: count * 1800,
+          maxOutputTokens: count * 2200,
           thinkingConfig: { thinkingLevel: "low" },
           responseJsonSchema: {
             type: "object",
@@ -145,12 +149,13 @@ Return a JSON object with a "questions" array. Each item must have: text, option
                       },
                     },
                     explanation: { type: "string" },
+                    hint: { type: "string" },
                     difficulty: { type: "integer", enum: [1, 2, 3] },
                     targetExam: { type: "string", enum: ["JEE Main", "JEE Advanced"] },
                     learningObjective: { type: "string" },
                     tags: { type: "array", items: { type: "string" } },
                   },
-                  required: ["text", "options", "explanation", "difficulty", "targetExam", "learningObjective", "tags"],
+                  required: ["text", "options", "explanation", "hint", "difficulty", "targetExam", "learningObjective", "tags"],
                   additionalProperties: false,
                 },
               },
@@ -221,6 +226,10 @@ Return a JSON object with a "questions" array. Each item must have: text, option
     const databaseError = getDatabaseErrorDetails(error);
     if (databaseError) {
       const { status, ...body } = databaseError;
+      body.technicalExplanation = `${body.technicalExplanation} The failure occurred during the "${phase}" phase of question generation.`;
+      if (error?.dailyPracticeOperation) {
+        body.technicalExplanation += ` Database operation: ${error.dailyPracticeOperation}.`;
+      }
       return NextResponse.json(body, { status });
     }
     const status = [429, 503].includes(Number(error?.status)) ? Number(error.status) : 502;

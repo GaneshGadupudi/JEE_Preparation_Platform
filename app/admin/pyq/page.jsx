@@ -6,7 +6,7 @@ import AdminHeader from "@/components/AdminHeader";
 import QuestionRichText from "@/components/QuestionRichText";
 
 const STATUSES = ["Draft", "Published", "Rejected"];
-const blank = { exam: "JEE Main", year: new Date().getFullYear(), shift: "", sourceQuestionId: "", type: "MCQ", text: "", imageUrl: "", options: ["", "", "", ""], correct: [], numericAnswer: "", explanation: "", sourceFile: "", sourcePage: "", topicId: null };
+const blank = { exam: "JEE Main", year: new Date().getFullYear(), shift: "", sourceQuestionId: "", type: "MCQ", text: "", imageUrl: "", options: ["", "", "", ""], correct: [], numericAnswer: "", explanation: "", hint: "", sourceFile: "", sourcePage: "", topicId: null };
 
 const field = "mt-1 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-2.5 text-sm";
 const label = "block text-xs font-bold text-[#46516b]";
@@ -92,6 +92,7 @@ export default function AdminPyqPage() {
         <p className="mt-3 whitespace-pre-wrap text-sm font-semibold text-[#18223c]"><QuestionRichText>{q.text}</QuestionRichText></p>
         {q.type === "NUMERIC" ? <p className="mt-2 text-sm text-[#287e65]">Answer: {q.numericAnswer}</p> : <ol className="mt-2 grid gap-1 text-sm sm:grid-cols-2">{q.options.map((option, index) => <li key={index} className={q.correct.includes(index) ? "font-bold text-[#287e65]" : "text-[#46516b]"}>{String.fromCharCode(65 + index)}. <QuestionRichText>{option}</QuestionRichText>{q.correct.includes(index) ? " ✓" : ""}</li>)}</ol>}
         {q.explanation && <p className="mt-2 whitespace-pre-wrap text-xs text-[#73809b]">Explanation: <QuestionRichText>{q.explanation}</QuestionRichText></p>}
+        {q.hint && <p className="mt-2 whitespace-pre-wrap text-xs text-[#73809b]">Hint: <QuestionRichText>{q.hint}</QuestionRichText></p>}
         {q.problems.length > 0 && <ul className="mt-3 list-disc rounded-xl bg-[#fff8e6] p-3 pl-7 text-xs text-[#9a6b00]">{q.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
         <div className="mt-4 flex flex-wrap gap-2">
           <button className={`${btn} border border-[#dfe5ef] text-[#46516b]`} onClick={() => setEditing(q)}>Edit</button>
@@ -104,7 +105,7 @@ export default function AdminPyqPage() {
     </div>
 
     <details className="rounded-2xl border border-[#e4e8f1] bg-white p-5"><summary className="cursor-pointer text-sm font-bold text-[#18223c]">Bulk import (JSON)</summary>
-      <p className="mt-2 text-xs text-[#73809b]">Paste {"{ \"questions\": [...] }"}. Each question: exam, year, shift, sourceQuestionId, type, text, options[], correct[] (indexes), numericAnswer, explanation, sourceFile, sourcePage, and either topicId or subject + chapter + topic names. Everything is imported as Draft.</p>
+      <p className="mt-2 text-xs text-[#73809b]">Paste {"{ \"questions\": [...] }"}. Each question: exam, year, shift, sourceQuestionId, type, text, options[], correct[] (indexes), numericAnswer, explanation, hint (required for MCQs), sourceFile, sourcePage, and either topicId or subject + chapter + topic names. Everything is imported as Draft.</p>
       <textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={8} className={`${field} font-mono text-xs`} />
       <button disabled={busy || !importText.trim()} className={`${btn} mt-3 bg-[#6366f1] text-white`} onClick={() => {
         let parsed; try { parsed = JSON.parse(importText); } catch { return setMessage({ error: true, text: "That is not valid JSON." }); }
@@ -117,7 +118,7 @@ export default function AdminPyqPage() {
 }
 
 function Editor({ initial, taxonomy, topicInfo, busy, onSave, onPublish, onCancel }) {
-  const [q, setQ] = useState({ ...initial, options: initial.options?.length ? initial.options : initial.type === "NUMERIC" ? [] : ["", "", "", ""], numericAnswer: initial.numericAnswer ?? "", shift: initial.shift ?? "", imageUrl: initial.imageUrl ?? "", sourceFile: initial.sourceFile ?? "", sourcePage: initial.sourcePage ?? "", sourceQuestionId: initial.sourceQuestionId ?? "", explanation: initial.explanation ?? "" });
+  const [q, setQ] = useState({ ...initial, options: initial.options?.length ? initial.options : initial.type === "NUMERIC" ? [] : ["", "", "", ""], numericAnswer: initial.numericAnswer ?? "", shift: initial.shift ?? "", imageUrl: initial.imageUrl ?? "", sourceFile: initial.sourceFile ?? "", sourcePage: initial.sourcePage ?? "", sourceQuestionId: initial.sourceQuestionId ?? "", explanation: initial.explanation ?? "", hint: initial.hint ?? "" });
   const info = topicInfo(q.topicId);
   const [subjectId, setSubjectId] = useState(info.subject?.id || "");
   const [chapterId, setChapterId] = useState(info.chapter?.id || "");
@@ -148,6 +149,7 @@ function Editor({ initial, taxonomy, topicInfo, busy, onSave, onPublish, onCance
       {q.options.map((option, i) => <div key={i} className="mt-2 flex items-center gap-2"><input type={q.type === "MCQ" ? "radio" : "checkbox"} name="correct" checked={q.correct.includes(i)} onChange={() => toggle(i)} /><span className="w-5 text-xs font-bold">{String.fromCharCode(65 + i)}</span><input className={field + " !mt-0"} value={option} onChange={(e) => set({ options: q.options.map((o, j) => (j === i ? e.target.value : o)) })} /></div>)}</div>
       : <label className={label}>Numerical answer (from the official answer key)<input type="number" step="any" className={field} value={q.numericAnswer} onChange={(e) => set({ numericAnswer: e.target.value })} /></label>}
     <label className={label}>Explanation<textarea rows={3} className={field} value={q.explanation} onChange={(e) => set({ explanation: e.target.value })} /></label>
+    {q.type === "MCQ" && <label className={label}>Hint (guide the first step; do not reveal the answer)<textarea rows={2} className={field} value={q.hint} onChange={(e) => set({ hint: e.target.value })} /></label>}
     <div className="grid gap-3 sm:grid-cols-2">
       <label className={label}>Source file (official paper PDF)<input className={field} value={q.sourceFile} onChange={(e) => set({ sourceFile: e.target.value })} /></label>
       <label className={label}>Source page<input type="number" className={field} value={q.sourcePage} onChange={(e) => set({ sourcePage: e.target.value })} /></label>

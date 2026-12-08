@@ -7,6 +7,7 @@ if (!hasGeminiApiKey()) throw new Error("GEMINI_API_KEY is required to generate 
 const promptVersion = "chapter-overview-v1";
 const limitArg = process.argv.find((argument) => argument.startsWith("--limit="));
 const limit = limitArg ? Number(limitArg.slice("--limit=".length)) : Infinity;
+const chaptersOnly = process.argv.includes("--chapters-only");
 if (!(limit === Infinity || (Number.isInteger(limit) && limit > 0))) {
   throw new Error("--limit must be a positive integer.");
 }
@@ -62,8 +63,11 @@ try {
     ) pending
     ORDER BY SubjectName, ChapterName, TargetType, TopicName;
   `);
-  const targets = pendingResult.recordset.slice(0, limit);
-  console.log(`Generating ${targets.length} of ${pendingResult.recordset.length} missing overviews with Gemini models: ${getGeminiModelChain().join(" -> ")}.`);
+  const pendingTargets = chaptersOnly
+    ? pendingResult.recordset.filter((target) => target.TargetType === "chapter")
+    : pendingResult.recordset;
+  const targets = pendingTargets.slice(0, limit);
+  console.log(`Generating ${targets.length} of ${pendingTargets.length} missing ${chaptersOnly ? "chapter " : ""}overviews with Gemini models: ${getGeminiModelChain().join(" -> ")}.`);
 
   for (const [index, target] of targets.entries()) {
     const isTopic = target.TargetType === "topic";

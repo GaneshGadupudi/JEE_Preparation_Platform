@@ -6,6 +6,7 @@ import {
   setDailyPracticeStatus,
 } from "@/lib/daily-practice-db";
 import { getTaxonomy } from "@/lib/pyq-db";
+import { normalizeQuestionHint } from "@/lib/question-hints.mjs";
 import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -19,6 +20,11 @@ function validQuestion(question) {
   if (!Number.isInteger(Number(question.topicId)) || Number(question.topicId) < 1) errors.push("Select a topic.");
   if (typeof question.text !== "string" || question.text.trim().length < 15) errors.push("Question text is too short.");
   if (typeof question.explanation !== "string" || question.explanation.trim().length < 5) errors.push("Add a detailed correct-answer explanation.");
+  try {
+    normalizeQuestionHint(question.hint);
+  } catch (error) {
+    errors.push(error.message);
+  }
   if (String(question.subtopic || "").trim().length > 150) errors.push("Subtopic must be 150 characters or fewer.");
   if (![1, 2, 3].includes(Number(question.difficulty))) errors.push("Select a difficulty.");
   if (question.targetExam && !["JEE Main", "JEE Advanced"].includes(question.targetExam)) errors.push("Select a valid target exam.");

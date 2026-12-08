@@ -59,10 +59,10 @@ export default function SiteHeader({ active = "" }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#dfe5ef] bg-white/95 backdrop-blur">
-      <div className="mx-auto flex min-h-16 max-w-[1120px] flex-wrap items-center gap-3 px-4 sm:px-5">
+      <div className="mx-auto flex min-h-16 max-w-[1120px] flex-wrap items-center gap-3 px-4 sm:px-5 xl:flex-nowrap">
         <Link
           href="/"
-          className="mr-auto max-w-[calc(100%-52px)] whitespace-normal text-base font-extrabold leading-tight tracking-tight text-[#17213b] sm:text-lg"
+          className="mr-auto max-w-[calc(100%-52px)] whitespace-normal text-base font-extrabold leading-tight tracking-tight text-[#17213b] sm:text-lg xl:mr-3 xl:max-w-none xl:whitespace-nowrap"
         >
           JEE Preparation Platform
         </Link>
@@ -71,12 +71,12 @@ export default function SiteHeader({ active = "" }) {
             menuOpen
               ? "absolute left-0 right-0 top-16 flex border-b border-[#dfe5ef] bg-white p-4 shadow-lg"
               : "hidden"
-          } z-40 flex-col gap-1 lg:static lg:flex lg:flex-row lg:items-center lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none`}
+          } z-40 flex-col gap-1 xl:static xl:flex xl:shrink-0 xl:flex-row xl:items-center xl:gap-0 xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none`}
         >
           <Link
             href="/"
             onClick={() => setMenuOpen(false)}
-            className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+            className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold xl:px-2 ${
               active === "Home" ? "bg-[#eef0ff] text-[#263252]" : "text-[#64728d] hover:bg-[#f4f5fb]"
             }`}
           >
@@ -86,7 +86,7 @@ export default function SiteHeader({ active = "" }) {
             <Link
               href={getDashboardHref()}
               onClick={() => setMenuOpen(false)}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+              className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold xl:px-2 ${
                 isDashboardActive() ? "bg-[#eef0ff] text-[#263252]" : "text-[#64728d] hover:bg-[#f4f5fb]"
               }`}
             >
@@ -98,7 +98,7 @@ export default function SiteHeader({ active = "" }) {
               key={label}
               href={href}
               onClick={() => setMenuOpen(false)}
-              className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+              className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold xl:px-2 ${
                 active === label ? "bg-[#eef0ff] text-[#263252]" : "text-[#64728d] hover:bg-[#f4f5fb]"
               }`}
             >
@@ -108,7 +108,7 @@ export default function SiteHeader({ active = "" }) {
           <Link
             href="/mentor/register"
             onClick={() => setMenuOpen(false)}
-            className={`rounded-xl px-3 py-2 text-sm font-semibold ${
+            className={`whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold xl:px-2 ${
               active === "Become a Mentor"
                 ? "bg-[#eef0ff] text-[#263252]"
                 : "text-[#7564ed] hover:bg-[#f4f3ff]"
@@ -116,7 +116,7 @@ export default function SiteHeader({ active = "" }) {
           >
             Become a Mentor
           </Link>
-          <div className="mt-2 flex flex-wrap gap-2 border-t border-[#edf0f5] pt-3 lg:hidden">
+          <div className="mt-2 flex flex-wrap gap-2 border-t border-[#edf0f5] pt-3 xl:hidden">
             <ThemeToggle />
             {authReady &&
               (user ? (
@@ -146,15 +146,15 @@ export default function SiteHeader({ active = "" }) {
               ))}
           </div>
         </nav>
-        <div className="hidden items-center gap-2 lg:flex">
+        <div className="hidden shrink-0 items-center gap-2 xl:flex">
           <ThemeToggle />
           {authReady &&
             (user ? (
               <>
-                <span className="text-sm font-semibold text-[#46516c]">Welcome, {firstName}</span>
+                <span className="max-w-36 truncate whitespace-nowrap text-sm font-semibold text-[#46516c]">Welcome, {firstName}</span>
                 <button
                   onClick={logOut}
-                  className="rounded-xl border border-[#dfe5ef] px-4 py-2 text-sm font-bold text-[#34405b]"
+                  className="whitespace-nowrap rounded-xl border border-[#dfe5ef] px-4 py-2 text-sm font-bold text-[#34405b]"
                 >
                   Log out
                 </button>
@@ -163,13 +163,13 @@ export default function SiteHeader({ active = "" }) {
               <>
                 <Link
                   href="/login"
-                  className="rounded-xl border border-[#dfe5ef] px-4 py-2 text-sm font-bold text-[#34405b]"
+                  className="whitespace-nowrap rounded-xl border border-[#dfe5ef] px-4 py-2 text-sm font-bold text-[#34405b]"
                 >
                   Log in
                 </Link>
                 <Link
                   href="/signup"
-                  className="rounded-xl bg-[#6366f1] px-4 py-2 text-sm font-bold text-white"
+                  className="whitespace-nowrap rounded-xl bg-[#6366f1] px-4 py-2 text-sm font-bold text-white"
                 >
                   Sign up
                 </Link>
@@ -179,7 +179,7 @@ export default function SiteHeader({ active = "" }) {
         <button
           onClick={() => setMenuOpen(!menuOpen)}
           aria-label="Menu"
-          className="rounded-xl border border-[#dfe5ef] p-2 text-[#40506e] lg:hidden"
+          className="rounded-xl border border-[#dfe5ef] p-2 text-[#40506e] xl:hidden"
         >
           <Menu size={18} />
         </button>

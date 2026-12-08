@@ -8,7 +8,7 @@ JEE Compass is a study and mentorship platform for JEE aspirants. It combines a 
 
 - **Personalized study plan:** Generates and updates daily tasks using the student's target exam date, available study hours, completed chapters, recent question performance, and selected target exam. The planner prioritizes weaker chapters and available chapter-weightage data, distributes work across Physics, Chemistry, and Mathematics, and changes focus between syllabus coverage, catch-up, and final revision. Daily tasks are capped at 10.
 - **Progress tracking:** Tracks study-plan tasks, chapter completion, question answers, test attempts, accuracy, study time, and streak-related activity.
-- **Daily Practice:** Students answer published, admin-reviewed questions. Questions are generated and managed by admins and can include explanations and per-option feedback.
+- **Daily Practice:** Students answer published, admin-reviewed questions. Each published MCQ includes a stored, reviewed hint; “Get a hint” reads it from the question data without a Gemini request. Questions can also include explanations and per-option feedback.
 - **Practice Questions:** Search the published, admin-verified question bank by subject, chapter, and topic. Questions are presented one at a time.
 - **PYQ Practice:** Practice published previous-year questions, organized using the shared curriculum taxonomy.
 - **Math and science formatting:** Renders mathematical notation with KaTeX, including powers, subscripts, fractions, and roots; question text, options, and explanations use the same rich-text rendering.
@@ -28,7 +28,7 @@ JEE Compass is a study and mentorship platform for JEE aspirants. It combines a 
 
 - **Mentor Applications:** Search and review applications, update their status, schedule interviews, add internal notes, and accept or decline applicants.
 - **Mentor Requests:** Review student requests for mentor support.
-- **PYQ Review:** Create and edit questions, assign them to the shared curriculum, validate answers, and publish or keep questions in draft.
+- **PYQ Review:** Create and edit questions, assign them to the shared curriculum, validate answers, and publish or keep questions in draft. MCQs need a saved hint before publication so they can be used in Daily Practice without an AI request.
 - **Generate Questions:** Generate original questions for a selected topic using Gemini. Generated questions are validated and reviewed before publication; one request can generate 1–10 questions. Configured Gemini models are tried in priority order when quota or availability errors occur.
 - **Chapter Weightage:** Search and filter chapters by subject, and edit expected question counts for JEE Main, JEE Advanced, and EAMCET. Values are used by the personalized study planner. Where official PYQ records are available, initial averages are calculated per distinct paper year/shift; missing paper data remains blank rather than being estimated.
 - **Daily Practice review:** Review generated questions with rendered math previews, approve or reject them, publish all approved questions together, and optionally attach a handwritten solution image for students.
@@ -150,6 +150,15 @@ The database migration creates the schema, not a pre-populated question bank. Ad
 ## Database and migrations
 
 `scripts/migrate-db.mjs` applies the SQL files in `database/` in dependency order. The scripts are designed to be safe to run again after schema changes. The main tables cover users and preferences, study plans and progress, practice answers and mistakes, mock/contest attempts, PYQs, Daily Practice, chapter exam weightages, study circles, mentor workflows, and password resets.
+
+Daily Practice generation stores the question, explanations, and hint in the same database write. After applying migrations, legacy approved/published questions can be backfilled in bounded batches. The backfill script is dry-run by default and skips questions that already have a valid hint; run it with `--apply` only when Gemini quota is available:
+
+```bash
+node --env-file=.env.local scripts/backfill-daily-practice-hints.mjs --limit=10
+node --env-file=.env.local scripts/backfill-daily-practice-hints.mjs --limit=10 --apply
+```
+
+Each applied batch makes one Gemini request for up to 10 questions. The saved updates are idempotent and guarded against overwriting questions edited during generation. Existing same-day question snapshots are hydrated from their source rows so a newly backfilled hint is available immediately.
 
 For table ownership, relationships, API data flows, and optional one-time data scripts, see [`database/README.md`](database/README.md).
 

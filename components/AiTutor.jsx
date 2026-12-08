@@ -78,6 +78,19 @@ export default function AiTutor({ context, answered, children }) {
     for (const url of previewUrls.current) URL.revokeObjectURL(url);
   }, []);
 
+  const showHint = () => {
+    const hint = typeof context?.hint === "string" ? context.hint.trim() : "";
+    if (!hint) {
+      ask("Give me a hint for this question without revealing the answer.");
+      return;
+    }
+    setError("");
+    setMessages((current) => [...current,
+      { role: "user", text: "Get a hint for this question." },
+      { role: "model", text: hint },
+    ]);
+  };
+
   const ask = async (raw) => {
     const question = String(raw ?? draft).trim();
     if ((!question && !imageFile) || loading) return;
@@ -232,7 +245,7 @@ export default function AiTutor({ context, answered, children }) {
     </form>
 
     <div className="mt-3 flex flex-wrap gap-2">
-      {suggestions.map(([label, prompt]) => <button key={label} type="button" disabled={loading} onClick={() => ask(prompt)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
+      {suggestions.map(([label, prompt]) => <button key={label} type="button" disabled={loading} onClick={label === "Get a hint" ? showHint : () => ask(prompt)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
       {messages.length > 0 && <button type="button" disabled={loading} onClick={clearChat} className="px-2 py-1.5 text-xs font-bold text-[#8994aa] hover:text-[#5e4bc1] disabled:opacity-50">Clear chat</button>}
     </div>
 

@@ -47,6 +47,7 @@ CREATE TABLE dbo.PyqQuestions (
   QuestionImageUrl NVARCHAR(500) NULL,
   CorrectNumeric DECIMAL(18,4) NULL,
   Explanation NVARCHAR(MAX) NULL,
+  Hint NVARCHAR(1200) NULL,
   Difficulty TINYINT NULL,
   SourceFile NVARCHAR(260) NULL,
   SourcePage INT NULL,
@@ -57,6 +58,9 @@ CREATE TABLE dbo.PyqQuestions (
   CreatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_PyqQuestions_CreatedAt DEFAULT SYSUTCDATETIME(),
   UpdatedAt DATETIME2(0) NOT NULL CONSTRAINT DF_PyqQuestions_UpdatedAt DEFAULT SYSUTCDATETIME()
 );
+
+IF COL_LENGTH(N'dbo.PyqQuestions', N'Hint') IS NULL
+ALTER TABLE dbo.PyqQuestions ADD Hint NVARCHAR(1200) NULL;
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_PyqQuestions_Filter')
 CREATE INDEX IX_PyqQuestions_Filter ON dbo.PyqQuestions (Status, TopicId, Exam, [Year]);

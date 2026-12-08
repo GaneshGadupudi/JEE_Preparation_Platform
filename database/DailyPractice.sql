@@ -16,6 +16,7 @@ CREATE TABLE dbo.DailyPracticeQuestions (
   SubtopicId INT NULL,
   QuestionText NVARCHAR(MAX) NOT NULL,
   CorrectExplanation NVARCHAR(MAX) NOT NULL,
+  Hint NVARCHAR(1200) NULL,
   Difficulty TINYINT NOT NULL CONSTRAINT CK_DailyPracticeQuestions_Difficulty CHECK (Difficulty BETWEEN 1 AND 3),
   Status VARCHAR(16) NOT NULL CONSTRAINT DF_DailyPracticeQuestions_Status DEFAULT 'PendingReview'
     CONSTRAINT CK_DailyPracticeQuestions_Status CHECK (Status IN ('PendingReview','Approved','Published','Rejected')),
@@ -36,6 +37,8 @@ CREATE TABLE dbo.DailyPracticeQuestions (
     FOREIGN KEY (SubtopicId, TopicId) REFERENCES dbo.DailyPracticeSubtopics(Id, TopicId)
 );
 
+IF COL_LENGTH(N'dbo.DailyPracticeQuestions', N'Hint') IS NULL
+  ALTER TABLE dbo.DailyPracticeQuestions ADD Hint NVARCHAR(1200) NULL;
 IF COL_LENGTH(N'dbo.DailyPracticeQuestions', N'SolutionImageFileName') IS NULL
   ALTER TABLE dbo.DailyPracticeQuestions ADD SolutionImageFileName NVARCHAR(255) NULL;
 IF COL_LENGTH(N'dbo.DailyPracticeQuestions', N'SolutionImageMimeType') IS NULL

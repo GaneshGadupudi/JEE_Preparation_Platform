@@ -38,9 +38,9 @@ Newly AI-generated Daily Practice questions have their options shuffled when sav
 | `Practice.sql` | `PracticeAnswers`, `MistakeBook` | `jee-answers`, `jee-mistakes` |
 | `Tests.sql` | `TestAttempts`, `TestAttemptAnswers`, `ContestRegistrations` | `jee-contest-active/history`, `jee-mock-active/history`, `jee-challenge`, `jee-time` |
 | `Engagement.sql` | `UserSettings`, `NotificationReads`, `MentorRequests` (worked through at `/admin/mentor-requests`) | `jee-theme`, `jee-notif-read` |
-| `PYQ.sql` | `PyqSubjects`, `PyqChapters` (category/order), `PyqTopics`, `PyqQuestions`, `PyqOptions`, `PyqAttempts` | – (question bank + student PYQ answers) |
+| `PYQ.sql` | `PyqSubjects`, `PyqChapters` (category/order), `PyqTopics`, `PyqQuestions` (including cached MCQ hints), `PyqOptions`, `PyqAttempts` | – (question bank + student PYQ answers) |
 | `ChapterExamWeightages.sql` | `ChapterExamWeightages` | – (admin-managed expected questions per exam and chapter) |
-| `DailyPractice.sql` | `DailyPracticeSubtopics`, `DailyPracticeQuestions` (including optional handwritten solution images), `DailyPracticeOptions`, `DailyPracticeAttempts`, `DailyPracticeQuestionSetSnapshots` | – (AI-generated questions; daily question sets are snapshotted by India-local date) |
+| `DailyPractice.sql` | `DailyPracticeSubtopics`, `DailyPracticeQuestions` (including cached hints and optional handwritten solution images), `DailyPracticeOptions`, `DailyPracticeAttempts`, `DailyPracticeQuestionSetSnapshots` | – (AI-generated questions; daily question sets are snapshotted by India-local date with per-date locking to avoid blocking question writers) |
 | `ChapterOverviews.sql` | `ChapterOverviews` | – (shared, generated chapter and topic revision content) |
 
 Generate and persist missing chapter/topic overviews once with the configured Gemini model. The script skips stored

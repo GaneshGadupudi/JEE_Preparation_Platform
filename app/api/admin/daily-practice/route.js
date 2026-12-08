@@ -15,6 +15,9 @@ function databaseErrorResponse(error) {
   const details = getDatabaseErrorDetails(error);
   if (!details) return null;
   const { status, ...body } = details;
+  if (error?.databaseOperation) {
+    body.technicalExplanation = `${body.technicalExplanation} Failed during the "${error.databaseOperation}" operation.`;
+  }
   return NextResponse.json(body, { status });
 }
 
@@ -35,7 +38,9 @@ export async function GET(request) {
           code: error?.code,
           message: error?.message,
         });
-        throw error;
+        const contextualError = new Error(error?.message || "Daily Practice database query failed.", { cause: error });
+        contextualError.databaseOperation = operation;
+        throw contextualError;
       } finally {
         console.info("Daily Practice admin query finished.", { operation, durationMs: Date.now() - startedAt });
       }
@@ -62,8 +67,14 @@ export async function POST(request) {
     if (action !== "publish-approved") {
       return NextResponse.json({ error: "Unknown action." }, { status: 400 });
     }
-    const publishedCount = await publishAllApprovedDailyPracticeQuestions(admin.id);
-    return NextResponse.json({ ok: true, publishedCount });
+    const result = await publishAllApprovedDailyPracticeQuestions(admin.id);
+    if (result.missingHintCount) {
+      return NextResponse.json({
+        error: "Add a valid pre-generated hint to each approved question before publishing.",
+        missingHintCount: result.missingHintCount,
+      }, { status: 422 });
+    }
+    return NextResponse.json({ ok: true, publishedCount: result.publishedCount });
   } catch (error) {
     console.error("Admin bulk Daily Practice publish failed:", error);
     return databaseErrorResponse(error) ||
