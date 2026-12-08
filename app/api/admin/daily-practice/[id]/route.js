@@ -6,6 +6,7 @@ import {
   setDailyPracticeStatus,
 } from "@/lib/daily-practice-db";
 import { getTaxonomy } from "@/lib/pyq-db";
+import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_IMAGE_SIZE_BYTES,
@@ -68,7 +69,7 @@ export async function PUT(request, { params }) {
     }
     const errors = validQuestion(question);
     if (errors.length) return NextResponse.json({ error: "Fix the following before saving.", problems: errors }, { status: 422 });
-    const taxonomy = await getTaxonomy();
+    const taxonomy = await getTaxonomy({ includeStats: false, includeWeightages: false });
     const topicExists = taxonomy.some((subject) => subject.chapters.some((chapter) =>
       chapter.topics.some((topic) => topic.id === Number(question.topicId))));
     if (!topicExists) return NextResponse.json({ error: "Selected topic is not in the curriculum." }, { status: 400 });
@@ -102,6 +103,11 @@ export async function PUT(request, { params }) {
     return NextResponse.json({ ok: true, status: "PendingReview" });
   } catch (error) {
     console.error("Admin Daily Practice save failed:", error);
+    const databaseError = getDatabaseErrorDetails(error);
+    if (databaseError) {
+      const { status, ...body } = databaseError;
+      return NextResponse.json(body, { status });
+    }
     return NextResponse.json({ error: error?.message || "Unable to save question." }, { status: 500 });
   }
 }
@@ -134,6 +140,11 @@ export async function POST(request, { params }) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("Admin Daily Practice action failed:", error);
+    const databaseError = getDatabaseErrorDetails(error);
+    if (databaseError) {
+      const { status, ...body } = databaseError;
+      return NextResponse.json(body, { status });
+    }
     return NextResponse.json({ error: error?.message || "Unable to update question." }, { status: 500 });
   }
 }

@@ -45,6 +45,11 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_DailyPracticeQuestion
 CREATE INDEX IX_DailyPracticeQuestions_Published
   ON dbo.DailyPracticeQuestions (Status, TopicId, Difficulty, Id);
 
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_DailyPracticeQuestions_AdminStatusCreatedAt')
+CREATE INDEX IX_DailyPracticeQuestions_AdminStatusCreatedAt
+  ON dbo.DailyPracticeQuestions (Status, CreatedAt DESC, Id DESC)
+  INCLUDE (TopicId, SubtopicId, Difficulty);
+
 IF OBJECT_ID(N'dbo.DailyPracticeOptions', N'U') IS NULL
 CREATE TABLE dbo.DailyPracticeOptions (
   Id BIGINT IDENTITY(1,1) NOT NULL CONSTRAINT PK_DailyPracticeOptions PRIMARY KEY,

@@ -7,8 +7,16 @@ import {
   publishAllApprovedDailyPracticeQuestions,
 } from "@/lib/daily-practice-db";
 import { getTaxonomy } from "@/lib/pyq-db";
+import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 
 const STATUSES = ["PendingReview", "Approved", "Published", "Rejected"];
+
+function databaseErrorResponse(error) {
+  const details = getDatabaseErrorDetails(error);
+  if (!details) return null;
+  const { status, ...body } = details;
+  return NextResponse.json(body, { status });
+}
 
 export async function GET(request) {
   try {
@@ -16,16 +24,33 @@ export async function GET(request) {
     const params = new URL(request.url).searchParams;
     const status = params.get("status") || "PendingReview";
     if (!STATUSES.includes(status)) return NextResponse.json({ error: "Unknown question status." }, { status: 400 });
+    const timed = async (operation, query) => {
+      const startedAt = Date.now();
+      try {
+        return await query();
+      } catch (error) {
+        console.error("Daily Practice admin query failed.", {
+          operation,
+          durationMs: Date.now() - startedAt,
+          code: error?.code,
+          message: error?.message,
+        });
+        throw error;
+      } finally {
+        console.info("Daily Practice admin query finished.", { operation, durationMs: Date.now() - startedAt });
+      }
+    };
     const [{ total, questions }, counts, taxonomy, subtopics] = await Promise.all([
-      listDailyPracticeQuestions({ status, page: Number(params.get("page")) || 1, pageSize: 50 }),
-      getDailyPracticeCounts(),
-      getTaxonomy(),
-      getDailyPracticeSubtopics(),
+      timed("questions", () => listDailyPracticeQuestions({ status, page: Number(params.get("page")) || 1, pageSize: 50 })),
+      timed("status counts", getDailyPracticeCounts),
+      timed("taxonomy", () => getTaxonomy({ includeStats: false, includeWeightages: false })),
+      timed("subtopics", getDailyPracticeSubtopics),
     ]);
     return NextResponse.json({ total, questions, counts, taxonomy, subtopics });
   } catch (error) {
     console.error("Admin Daily Practice list failed:", error);
-    return NextResponse.json({ error: "Unable to load Daily Practice questions." }, { status: 500 });
+    return databaseErrorResponse(error) ||
+      NextResponse.json({ error: "Unable to load Daily Practice questions." }, { status: 500 });
   }
 }
 
@@ -41,6 +66,7 @@ export async function POST(request) {
     return NextResponse.json({ ok: true, publishedCount });
   } catch (error) {
     console.error("Admin bulk Daily Practice publish failed:", error);
-    return NextResponse.json({ error: error?.message || "Unable to publish approved questions." }, { status: 500 });
+    return databaseErrorResponse(error) ||
+      NextResponse.json({ error: error?.message || "Unable to publish approved questions." }, { status: 500 });
   }
 }

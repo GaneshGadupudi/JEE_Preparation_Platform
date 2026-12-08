@@ -61,6 +61,46 @@ test("switches models after a quota failure and returns the successful model", a
   assert.equal(logs.some(([message]) => message === "Switching Gemini model"), true);
 });
 
+test("keeps the daily quota explanation when later fallback models are unavailable", async () => {
+  await assert.rejects(runGeminiModelChain({
+    operation: "test",
+    models: ["primary", "fallback"],
+    invoke: async (model) => {
+      const error = new Error(model === "primary" ? "Daily quota exceeded" : "Service overloaded");
+      error.status = model === "primary" ? 429 : 503;
+      throw error;
+    },
+    logger: { error() {}, warn() {}, info() {} },
+  }), (error) => {
+    assert.ok(error instanceof GeminiModelChainError);
+    assert.equal(error.status, 429);
+    assert.equal(error.quotaExceeded, true);
+    assert.match(error.message, /daily request limit or quota has been exceeded/i);
+    return true;
+  });
+});
+
+test("switches models after a transient gateway failure", async () => {
+  const calls = [];
+  const result = await runGeminiModelChain({
+    operation: "test",
+    models: ["primary", "fallback"],
+    invoke: async (model) => {
+      calls.push(model);
+      if (model === "primary") {
+        const error = new Error("upstream gateway unavailable");
+        error.status = 502;
+        throw error;
+      }
+      return { text: "ok" };
+    },
+    logger: { error() {}, warn() {}, info() {} },
+  });
+
+  assert.deepEqual(calls, ["primary", "fallback"]);
+  assert.equal(result.model, "fallback");
+});
+
 test("does not cascade across models after a network failure", async () => {
   const calls = [];
   await assert.rejects(runGeminiModelChain({

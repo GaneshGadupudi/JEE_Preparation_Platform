@@ -4,6 +4,7 @@ import { createGeneratedQuestions } from "@/lib/daily-practice-db";
 import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
 import { getTopicContext } from "@/lib/pyq-db";
 import { validateMathContent } from "@/lib/question-math.mjs";
+import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 
 const PROMPT_VERSION = "daily-practice-v1";
 const MAX_GENERATION_COUNT = 10;
@@ -71,11 +72,13 @@ function validateGeneratedQuestions(value, count) {
 
 export async function POST(request) {
   const startedAt = Date.now();
+  let phase = "admin authorization";
   try {
     if (!(await getAdmin())) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
     if (!hasGeminiApiKey()) {
       return NextResponse.json({ error: "AI generation is unavailable: GEMINI_API_KEY is not configured on the server." }, { status: 503 });
     }
+    phase = "request validation";
     const body = await request.json();
     const topicId = Number(body.topicId);
     const count = typeof body.count === "number"
@@ -87,6 +90,7 @@ export async function POST(request) {
       return NextResponse.json({ error: `Enter a positive whole number between 1 and ${MAX_GENERATION_COUNT}.` }, { status: 400 });
     }
     if (subtopic.length > 150) return NextResponse.json({ error: "Subtopic must be 150 characters or fewer." }, { status: 400 });
+    phase = "topic lookup";
     const topicLookupStartedAt = Date.now();
     const topicContext = await getTopicContext(topicId);
     const topicLookupMs = Date.now() - topicLookupStartedAt;
@@ -95,6 +99,7 @@ export async function POST(request) {
     const difficultyRequest = [1, 2, 3].includes(Number(body.difficulty))
       ? `Use difficulty ${Number(body.difficulty)} for every question (1=Easy, 2=Medium, 3=Hard).`
       : "Choose a sensible difficulty from 1=Easy, 2=Medium, 3=Hard for each question.";
+    phase = "AI generation";
     const generationStartedAt = Date.now();
     const { response, model } = await generateWithGeminiFallback({
       operation: "Daily Practice question generation",
@@ -111,23 +116,82 @@ Return a JSON object with a "questions" array. Each item must have: text, option
         config: {
           responseMimeType: "application/json",
           temperature: 0.7,
-          maxOutputTokens: count * 1000,
+          maxOutputTokens: count * 1800,
           thinkingConfig: { thinkingLevel: "low" },
+          responseJsonSchema: {
+            type: "object",
+            properties: {
+              questions: {
+                type: "array",
+                minItems: count,
+                maxItems: count,
+                items: {
+                  type: "object",
+                  properties: {
+                    text: { type: "string" },
+                    options: {
+                      type: "array",
+                      minItems: 4,
+                      maxItems: 4,
+                      items: {
+                        type: "object",
+                        properties: {
+                          text: { type: "string" },
+                          isCorrect: { type: "boolean" },
+                          explanation: { type: "string" },
+                        },
+                        required: ["text", "isCorrect", "explanation"],
+                        additionalProperties: false,
+                      },
+                    },
+                    explanation: { type: "string" },
+                    difficulty: { type: "integer", enum: [1, 2, 3] },
+                    targetExam: { type: "string", enum: ["JEE Main", "JEE Advanced"] },
+                    learningObjective: { type: "string" },
+                    tags: { type: "array", items: { type: "string" } },
+                  },
+                  required: ["text", "options", "explanation", "difficulty", "targetExam", "learningObjective", "tags"],
+                  additionalProperties: false,
+                },
+              },
+            },
+            required: ["questions"],
+            additionalProperties: false,
+          },
         },
       },
     });
     const generationMs = Date.now() - generationStartedAt;
     const raw = response.text?.trim();
-    if (!raw) return NextResponse.json({ error: "The AI returned an empty response. Please retry." }, { status: 502 });
+    const finishReason = response.candidates?.[0]?.finishReason;
+    if (!raw) {
+      console.error("Daily Practice AI returned an empty response.", { model, finishReason });
+      return NextResponse.json({
+        error: finishReason === "MAX_TOKENS"
+          ? "The AI response was cut off before all questions were complete. Try generating fewer questions."
+          : "The AI returned an empty response. Please retry generation.",
+      }, { status: 502 });
+    }
     let parsed;
+    phase = "AI response validation";
     try {
       parsed = JSON.parse(raw);
-    } catch {
-      console.error("Daily Practice AI returned invalid JSON.");
-      return NextResponse.json({ error: "The AI response could not be validated. Please retry generation." }, { status: 502 });
+    } catch (error) {
+      console.error("Daily Practice AI returned invalid JSON.", {
+        model,
+        finishReason,
+        responseLength: raw.length,
+        parseError: error.message,
+      });
+      return NextResponse.json({
+        error: finishReason === "MAX_TOKENS"
+          ? "The AI response was cut off before all questions were complete. Try generating fewer questions."
+          : "The AI returned malformed JSON and the questions could not be saved. Please retry generation.",
+      }, { status: 502 });
     }
     const questions = validateGeneratedQuestions(parsed.questions, count);
     const generationBatchId = crypto.randomUUID();
+    phase = "database persistence";
     const persistenceStartedAt = Date.now();
     const ids = await createGeneratedQuestions({
       questions,
@@ -151,8 +215,14 @@ Return a JSON object with a "questions" array. Each item must have: text, option
       status: error?.status,
       code: error?.code,
       message: error?.message,
+      phase,
       attemptedModels: error?.attemptedModels,
     });
+    const databaseError = getDatabaseErrorDetails(error);
+    if (databaseError) {
+      const { status, ...body } = databaseError;
+      return NextResponse.json(body, { status });
+    }
     const status = [429, 503].includes(Number(error?.status)) ? Number(error.status) : 502;
     return NextResponse.json({ error: error?.message || "Unable to generate questions." }, { status });
   }

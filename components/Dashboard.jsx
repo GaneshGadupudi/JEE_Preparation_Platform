@@ -784,22 +784,12 @@ function DashboardApp() {
       <div>
         <p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">INTERACTIVE DOUBT ASSISTANT</p>
         <h1 className="text-3xl font-extrabold text-[#18223c]">AI Tutor</h1>
-        <p className="mt-2 text-sm text-[#73809b]">Ask questions, get step-by-step concept walkthroughs, or request a handwritten solution.</p>
+        <p className="mt-2 text-sm text-[#73809b]">Ask your own questions, continue with follow-ups, or attach a photo of a question.</p>
       </div>
       <Card className="max-w-3xl bg-gradient-to-b from-[#f4f1ff] to-white">
-        <AiTutor
-          key={currentQuestion?.text}
-          answered={practiceResult !== null}
-          context={{
-            subject: currentQuestion?.subject,
-            chapter: currentQuestion?.chapter,
-            text: currentQuestion?.text,
-            options: currentQuestion?.options,
-            answer: practiceResult !== null ? practiceResult.correctOption : undefined,
-          }}
-        >
+        <AiTutor key="standalone">
           <div className="mt-5 border-t border-[#e6e1f7] pt-4">
-            <p className="text-xs font-bold text-[#59647d] mb-2">Still unclear?</p>
+            <p className="mb-2 text-xs font-bold text-[#59647d]">Need a handwritten solution for the current practice question?</p>
             <RequestWrittenSolutionButton
               question={currentQuestion?.text || ""}
               subject={currentQuestion?.subject || ""}

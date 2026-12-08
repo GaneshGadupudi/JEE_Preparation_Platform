@@ -12,6 +12,14 @@ const field = "mt-1 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-2.5
 const label = "block text-xs font-bold text-[#46516b]";
 const button = "rounded-xl px-4 py-2 text-sm font-bold disabled:opacity-50";
 
+function failureMessage(result, fallback) {
+  return {
+    error: true,
+    text: result.error || fallback,
+    details: result.technicalExplanation || "",
+  };
+}
+
 export default function AdminDailyPracticePage() {
   const [access, setAccess] = useState("loading");
   const [status, setStatus] = useState("PendingReview");
@@ -33,7 +41,7 @@ export default function AdminDailyPracticePage() {
 
   const load = useCallback(async (nextStatus) => {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 20000);
+    const timeoutId = setTimeout(() => controller.abort(), 60000);
     try {
       const response = await fetch(`/api/admin/daily-practice?status=${nextStatus}&page=${page}`, { signal: controller.signal });
       if (response.status === 401 || response.status === 403) {
@@ -42,7 +50,7 @@ export default function AdminDailyPracticePage() {
       }
       const result = await response.json();
       if (!response.ok) {
-        setMessage({ error: true, text: result.error || "Unable to load questions." });
+        setMessage(failureMessage(result, "Unable to load questions."));
         setAccess((current) => current === "ok" ? "ok" : "error");
         return;
       }
@@ -53,7 +61,7 @@ export default function AdminDailyPracticePage() {
       setMessage({
         error: true,
         text: error.name === "AbortError"
-          ? "Loading questions timed out. Check the database connection and try again."
+          ? "The Daily Practice request exceeded 60 seconds. The server may still be processing it; check the server logs before retrying."
           : "Unable to reach the Daily Practice service. Check the server and try again.",
       });
       setAccess((current) => current === "ok" ? "ok" : "error");
@@ -87,7 +95,9 @@ export default function AdminDailyPracticePage() {
       });
       const result = await response.json();
       if (!response.ok) {
-        setMessage({ error: true, text: [result.error, ...(result.problems || [])].join(" • ") });
+        const failure = failureMessage(result, "Request failed.");
+        failure.text = [failure.text, ...(result.problems || [])].join(" • ");
+        setMessage(failure);
       } else {
         setEditing(null);
         setMessage({ text: successText });
@@ -114,7 +124,9 @@ export default function AdminDailyPracticePage() {
       });
       const result = await response.json();
       if (!response.ok) {
-        setMessage({ error: true, text: [result.error, ...(result.problems || [])].join(" • ") });
+        const failure = failureMessage(result, "Unable to save question.");
+        failure.text = [failure.text, ...(result.problems || [])].join(" • ");
+        setMessage(failure);
       } else {
         setEditing(null);
         setMessage({ text: "Saved for re-review." });
@@ -138,7 +150,7 @@ export default function AdminDailyPracticePage() {
       });
       const result = await response.json();
       if (!response.ok) {
-        setMessage({ error: true, text: result.error || "Unable to publish approved questions." });
+        setMessage(failureMessage(result, "Unable to publish approved questions."));
       } else {
         setEditing(null);
         setMessage({ text: `${result.publishedCount} approved question${result.publishedCount === 1 ? "" : "s"} published.` });
@@ -170,7 +182,7 @@ export default function AdminDailyPracticePage() {
       });
       const result = await response.json();
       if (!response.ok) {
-        setMessage({ error: true, text: result.error || "Question generation failed." });
+        setMessage(failureMessage(result, "Question generation failed."));
         return;
       }
       setMessage({ text: `${result.generated} question${result.generated === 1 ? "" : "s"} generated as pending review.` });
@@ -190,7 +202,10 @@ export default function AdminDailyPracticePage() {
     <main className="grid min-h-screen place-items-center bg-[#f7f8fc] p-6">
       <section className="max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-8 text-center">
         <h1 className="text-2xl font-extrabold text-[#18223c]">Daily Practice did not load</h1>
-        <p role="alert" className="mt-3 text-sm text-[#bd4a5a]">{message?.text || "Unable to load questions."}</p>
+        <div role="alert" className="mt-3 space-y-2 text-sm text-[#bd4a5a]">
+          <p>{message?.text || "Unable to load questions."}</p>
+          {message?.details && <p className="text-left text-xs leading-5">{message.details}</p>}
+        </div>
         <button className="mt-6 rounded-xl bg-[#6366f1] px-5 py-3 text-sm font-bold text-white" onClick={() => { setMessage(null); setAccess("loading"); load(status); }}>Try again</button>
       </section>
     </main>
@@ -242,7 +257,10 @@ export default function AdminDailyPracticePage() {
             <button disabled={busy || !topicId || Boolean(countError)} className={`${button} bg-[#6366f1] text-white`} onClick={generate}>{busy ? "Working..." : "Generate as pending review"}</button>
           </section>
 
-          {message && <p role="status" className={`rounded-xl p-3 text-sm ${message.error ? "bg-[#fff0f2] text-[#bd4a5a]" : "bg-[#e9f8f1] text-[#287e65]"}`}>{message.text}</p>}
+          {message && <div role={message.error ? "alert" : "status"} className={`space-y-1 rounded-xl p-3 text-sm ${message.error ? "bg-[#fff0f2] text-[#bd4a5a]" : "bg-[#e9f8f1] text-[#287e65]"}`}>
+            <p>{message.text}</p>
+            {message.details && <p className="text-xs leading-5">{message.details}</p>}
+          </div>}
 
           <div className="flex flex-wrap gap-2">
             {STATUSES.map((item) => <button key={item} onClick={() => { setEditing(null); setPage(1); setStatus(item); }} className={`${button} ${status === item ? "bg-[#18223c] text-white" : "border border-[#dfe5ef] bg-white text-[#46516b]"}`}>{STATUS_LABELS[item]} ({data.counts[item] || 0})</button>)}

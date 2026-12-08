@@ -14,7 +14,7 @@ JEE Compass is a study and mentorship platform for JEE aspirants. It combines a 
 - **Math and science formatting:** Renders mathematical notation with KaTeX, including powers, subscripts, fractions, and roots; question text, options, and explanations use the same rich-text rendering.
 - **Tests and review:** Includes mock tests, weekly challenges, a personal mistake book, and performance summaries.
 - **Study circle:** Create or join a group using an invite code, invite other students, and compare weekly activity.
-- **AI Tutor:** Ask study questions using the configured Google Gemini API, with automatic fallback across the configured Gemini model list.
+- **AI Tutor:** Chat with follow-up questions, attach a photo of a question, or get contextual hints and concept explanations alongside Daily Practice questions using the configured Google Gemini API.
 - **Mentor support:** Request a written solution from a mentor and view responses in the student dashboard.
 - **Profile and preferences:** Save the student's target exams, preparation time, strengths, focus subjects, and other study-plan inputs.
 
@@ -73,6 +73,8 @@ The database migration creates the schema, not a pre-populated question bank. Ad
    MSSQL_INSTANCE=SQLEXPRESS
    MSSQL_ODBC_DRIVER=ODBC Driver 18 for SQL Server
    MSSQL_DATABASE=JEE_Preparation_Platform
+   MSSQL_POOL_MAX=20
+   MSSQL_REQUEST_TIMEOUT_MS=30000
 
    # Use a unique random value of at least 32 characters.
    AUTH_SESSION_SECRET=replace-with-a-random-secret-at-least-32-characters
@@ -97,7 +99,7 @@ The database migration creates the schema, not a pre-populated question bank. Ad
    GEMINI_FALLBACK_MODELS=gemini-3.8-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite
    ```
 
-   Configure SMTP if the application needs to send email. Without `GEMINI_API_KEY`, AI Tutor and AI question generation are unavailable. Gemini model fallback is attempted for quota, unavailable-model, and service-overload errors; each model is called at most once per request. Other providers are not currently enabled.
+   Configure SMTP if the application needs to send email. The SQL pool defaults to 20 connections and a 30-second request timeout; `MSSQL_POOL_MAX` is bounded to 1–100 and `MSSQL_REQUEST_TIMEOUT_MS` to 1,000–120,000 ms. Without `GEMINI_API_KEY`, AI Tutor and AI question generation are unavailable. Gemini model fallback is attempted for quota, unavailable-model, and service-overload errors; each model is called at most once per request. Daily quota exhaustion is reported explicitly in the AI Tutor and question-generation interfaces. Other providers are not currently enabled.
 
 3. Create the `JEE_Preparation_Platform` database in SQL Server, then apply the idempotent migrations:
 
