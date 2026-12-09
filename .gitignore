@@ -4,6 +4,7 @@ out/
 .env*
 !.env.example
 *.log
+*.tsbuildinfo
 .env
 storage/
 uploads/
