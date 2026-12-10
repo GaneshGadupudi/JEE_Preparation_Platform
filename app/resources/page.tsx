@@ -65,8 +65,8 @@ export default function ResourcesPage() {
         <span className="rounded-full bg-[#eef0ff] px-3 py-1 text-xs font-bold text-[#5d52c7]">{item.subject}</span>
         <p className="mt-4 text-xs font-bold text-[#718098]">{item.category}</p>
         <h2 className="mt-1 text-lg font-extrabold text-[#303b53]">{item.chapter}</h2>
-        <div className="mt-4">{item.file
-          ? <a className="inline-flex rounded-xl bg-[#6366f1] px-4 py-2 text-sm font-bold text-white" href={`/Notes/${encodeURIComponent(item.file)}`} target="_blank" rel="noreferrer">Open PDF</a>
+        <div className="mt-4 flex flex-wrap gap-2">{item.file
+          ? (Array.isArray(item.file) ? item.file : [item.file]).map((file) => <a key={file} className="inline-flex rounded-xl bg-[#6366f1] px-4 py-2 text-sm font-bold text-white" href={`/Notes/${encodeURIComponent(file)}`} target="_blank" rel="noreferrer">Open PDF</a>)
           : <span className="rounded-full bg-[#f1f3f8] px-3 py-1 text-xs font-bold text-[#718098]">Notes coming soon</span>}</div>
       </Card>)}
     </div>
