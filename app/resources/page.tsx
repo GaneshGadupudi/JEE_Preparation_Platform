@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import ContentPage, { Card } from "@/components/ContentPage";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
+import LoadingExperience from "@/components/LoadingExperience";
 import { NOTES_BY_CHAPTER } from "@/lib/resources";
 
 export default function ResourcesPage() {
@@ -46,7 +47,7 @@ export default function ResourcesPage() {
         chapter: chapter.name,
         file: NOTES_BY_CHAPTER[`${subjectItem.slug}:${chapter.slug}`],
       }))), [query, subject, taxonomy]);
-  if (loading) return <ContentPage title="Resources" intro="Loading your study library..." />;
+  if (loading) return <ContentPage title="Resources" intro="Your chapter-wise study library is getting ready."><LoadingExperience variant="resources" compact /></ContentPage>;
   if (!user) return <ContentPage title="Resources"><Card className="login-gate mt-8 max-w-xl"><span className="login-gate-lock text-3xl">🔒</span><h2 className="mt-4 text-xl font-extrabold text-[#303b53]">Please login to access the resources</h2><p className="mt-2 text-sm leading-6 text-[#718098]">Chapter-wise short notes for Physics, Chemistry and Mathematics are free for logged-in students.</p><div className="mt-5 flex gap-3"><Link href="/login" className="rounded-xl bg-[#6366f1] px-5 py-3 font-bold text-white">Log in</Link><Link href="/signup" className="rounded-xl border border-[#dfe5ef] px-5 py-3 font-bold text-[#34405b]">Sign up</Link></div></Card></ContentPage>;
   return <ContentPage title="Resources" intro="Browse the complete subject, category, and chapter curriculum. Handwritten notes are linked where available." wide>
     <div className="my-6 flex flex-col gap-3 sm:flex-row">

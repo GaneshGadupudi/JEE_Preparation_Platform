@@ -1,16 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
-import sql from "mssql/msnodesqlv8.js";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 
 async function run() {
-  const dbConfig = {
-    server: "localhost",
-    database: "JEE_Preparation_Platform",
-    driver: "ODBC Driver 18 for SQL Server",
-    options: { trustedConnection: true, encrypt: false, instanceName: "SQLEXPRESS" }
-  };
-
-  const pool = await sql.connect(dbConfig);
+  const pool = await sql.connect(databaseConfig);
   const sqlFile = path.resolve(process.cwd(), "database", "WrittenSolutionRequests.sql");
   const sqlText = fs.readFileSync(sqlFile, "utf8");
 

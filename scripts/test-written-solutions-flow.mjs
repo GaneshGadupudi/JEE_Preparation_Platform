@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
-import sql from "mssql/msnodesqlv8.js";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 import {
   createWrittenSolutionRequest,
   getMentorWrittenSolutions,
@@ -19,12 +20,7 @@ import {
 async function run() {
   console.log("=== STARTING WRITTEN SOLUTIONS END-TO-END TEST ===");
 
-  const pool = await sql.connect({
-    server: "localhost",
-    database: "JEE_Preparation_Platform",
-    driver: "ODBC Driver 18 for SQL Server",
-    options: { trustedConnection: true, encrypt: false, instanceName: "SQLEXPRESS" },
-  });
+  const pool = await sql.connect(databaseConfig);
 
   // 1. Get sample student and mentor
   const studentRes = await pool.request().query("SELECT TOP 1 Id, Name, Email FROM dbo.Users WHERE Role = 'student'");

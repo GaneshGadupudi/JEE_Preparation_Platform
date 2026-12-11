@@ -1,9 +1,9 @@
 // Usage: node --env-file=.env.local scripts/seed-mentor.mjs
 // Creates or updates a local test mentor account using TEST_MENTOR_* environment variables.
-import { createRequire } from "node:module";
 import bcrypt from "bcryptjs";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 
-const sql = createRequire(import.meta.url)("mssql/msnodesqlv8");
 const email = process.env.TEST_MENTOR_EMAIL?.trim();
 const password = process.env.TEST_MENTOR_PASSWORD;
 const name = process.env.TEST_MENTOR_NAME?.trim() || "Test Mentor";
@@ -16,12 +16,7 @@ if (password && password.length < 12) {
 }
 
 async function main() {
-  const pool = await sql.connect({
-    server: process.env.MSSQL_SERVER || "localhost",
-    database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
-    driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
-    options: { trustedConnection: true, encrypt: false, instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS" },
-  });
+  const pool = await sql.connect(databaseConfig);
 
   try {
     const existing = await pool.request()

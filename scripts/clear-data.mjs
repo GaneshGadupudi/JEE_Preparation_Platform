@@ -1,22 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
-import sql from "mssql/msnodesqlv8.js";
-
-const dbConfig = {
-  server: "localhost",
-  database: "JEE_Preparation_Platform",
-  driver: "ODBC Driver 18 for SQL Server",
-  options: {
-    trustedConnection: true,
-    encrypt: false,
-    instanceName: "SQLEXPRESS",
-  },
-  pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
-};
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 
 async function clearData() {
   console.log("=== IDENTIFYING DATABASE RECORDS TO REMOVE ===");
-  const pool = await sql.connect(dbConfig);
+  const pool = await sql.connect({ ...databaseConfig, pool: { ...databaseConfig.pool, max: 10 } });
 
   // 1. Check MentorApplications
   const appsBefore = await pool.request().query("SELECT Id, ApplicationId, FullName, Email, Status FROM dbo.MentorApplications");

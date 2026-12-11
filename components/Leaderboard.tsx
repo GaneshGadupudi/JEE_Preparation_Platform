@@ -5,6 +5,7 @@ import { Trophy } from "lucide-react";
 import { clock } from "@/lib/contest";
 import { Card } from "@/components/TestRoom";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
+import LoadingExperience from "@/components/LoadingExperience";
 
 type ContestOption = { id: string | number; title: string };
 type LeaderboardProps = { contestId: string | number; title?: string };
@@ -29,7 +30,7 @@ export default function Leaderboard({ contestId, title }: LeaderboardProps) {
       <div><p className="text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">LEADERBOARD</p>{title && <h2 className="mt-1 text-lg font-extrabold text-[#27314c]">{title}</h2>}</div>
       <Trophy size={18} className="text-[#d29a3a]" />
     </div>
-    {state.loading && <p className="mt-4 text-sm text-[#8994aa]">Loading...</p>}
+    {state.loading && <LoadingExperience variant="dashboard" compact title="Ranking this week" description="Calculating scores, accuracy, and leaderboard positions." />}
     {state.error && <p className="mt-4 text-sm text-[#bd4a5a]">{state.error}</p>}
     {data && !data.participants && <p className="mt-4 text-sm text-[#73809b]">Nobody has taken this contest live yet. Ranks appear once students submit during the contest window.</p>}
     {data && data.me && <div className="mt-4 grid gap-3 rounded-xl border border-[#dcd8fb] bg-[#f7f5ff] p-4 sm:grid-cols-3">

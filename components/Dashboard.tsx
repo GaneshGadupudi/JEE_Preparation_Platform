@@ -26,6 +26,7 @@ import AiTutor from "@/components/AiTutor";
 import RequestWrittenSolutionButton from "@/components/mentor/RequestWrittenSolutionButton";
 import StudentWrittenSolutions from "@/components/student/StudentWrittenSolutions";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
+import LoadingExperience from "@/components/LoadingExperience";
 import {
   BookOpen, BrainCircuit, Check, ChevronRight, CircleHelp, Clock3,
   Flame, Home, LayoutDashboard, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Play, 
@@ -165,13 +166,13 @@ function DashboardApp() {
   answersRef.current = answers;
   const [doneLog, setDoneLog] = useState([]);
   const [timeLog, setTimeLog] = useState([]);
-  const [pyqSubject, setPyqSubject] = useState("all");
+  const [pyqSubject, setPyqSubject] = useState("");
   const [pyqChapter, setPyqChapter] = useState("all");
   const [pyqTopic, setPyqTopic] = useState("all");
   const [pyqPage, setPyqPage] = useState(1);
   const [pyqQuestionIndex, setPyqQuestionIndex] = useState(0);
   const [pyqTaxonomy, setPyqTaxonomy] = useState<PyqSubject[]>([]);
-  const [pyqData, setPyqData] = useState({ questions: [], total: 0, loading: true, error: "" });
+  const [pyqData, setPyqData] = useState({ questions: [], total: 0, loading: false, error: "" });
   const allChapters = useMemo(() => pyqTaxonomy.flatMap((subject) => subject.chapters.map((chapter) => ({
     id: `${subject.name}:${chapter.name}`,
     subject: subject.name,
@@ -208,6 +209,10 @@ function DashboardApp() {
   }, []);
   useEffect(() => {
     if (view !== "pyq" && view !== "pyq-practice") return;
+    if (!pyqSubject) {
+      setPyqData({ questions: [], total: 0, loading: false, error: "" });
+      return;
+    }
     let active = true;
     const params = new URLSearchParams();
     if (pyqSubject !== "all") params.set("subject", pyqSubject);
@@ -899,7 +904,7 @@ function DashboardApp() {
           {rotationLimitedSubjects.length > 0 && ` To rotate a different three-question set, publish ${rotationLimitedSubjects.map((entry) => `${entry.required + 1 - entry.available} more unique ${entry.subject} question${entry.required + 1 - entry.available === 1 ? "" : "s"}`).join(" and ")}.`}
         </Card>
       )}
-      {practiceLoading || !loaded ? <Card>Loading published practice questions...</Card> : practiceError && !currentQuestion ? <Card role="alert" className="text-sm text-[#bd4a5a]">{practiceError}</Card> : !currentQuestion ? <Card className="text-sm text-[#73809b]">No Daily Practice questions are published yet. Please check back soon.</Card> : <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+      {practiceLoading || !loaded ? <LoadingExperience variant="practice" compact /> : practiceError && !currentQuestion ? <Card role="alert" className="text-sm text-[#bd4a5a]">{practiceError}</Card> : !currentQuestion ? <Card className="text-sm text-[#73809b]">No Daily Practice questions are published yet. Please check back soon.</Card> : <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-[#7564ed]">{currentQuestion.subject.toUpperCase()}</span>
@@ -1144,7 +1149,7 @@ function DashboardApp() {
   </div>;
 
   const isPyqPractice = view === "pyq-practice";
-  const pyqSubjectOptions = [{ value: "all", label: "All subjects" }, ...pyqTaxonomy.map((subject) => ({ value: String(subject.id), label: subject.name }))];
+  const pyqSubjectOptions = pyqTaxonomy.map((subject) => ({ value: String(subject.id), label: subject.name }));
   const pyqChapterOptions = [
     { value: "all", label: "All chapters" },
     ...pyqCategories.flatMap((group) => group.chapters.map((chapter) => ({
@@ -1165,14 +1170,15 @@ function DashboardApp() {
   const pyqView = <div className="space-y-5">
     <div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">{isPyqPractice ? "PREVIOUS YEAR QUESTIONS" : "ADMIN-VERIFIED QUESTION BANK"}</p><h1 className="text-3xl font-extrabold tracking-tight text-[#18223c]">{isPyqPractice ? "PYQ Practice" : "Practice Questions"}</h1><p className="mt-2 text-sm text-[#73809b]">{isPyqPractice ? "Practice published JEE Main and JEE Advanced previous-year questions, one question at a time." : "Choose a subject, chapter, and topic. Only questions published by an admin are available here."}</p></div>
     <Card><div className="grid gap-4 md:grid-cols-3">
-      <label className="text-xs font-bold text-[#46516b]">Subject<ResponsiveSelect value={pyqSubject} onChange={(value) => { setPyqSubject(value); setPyqChapter("all"); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Subject" options={pyqSubjectOptions} /></label>
-      <label className="text-xs font-bold text-[#46516b]">Chapter<ResponsiveSelect value={pyqChapter} onChange={(value) => { setPyqChapter(value); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Chapter" options={pyqChapterOptions} /></label>
-      <label className="text-xs font-bold text-[#46516b]">Topic<ResponsiveSelect value={pyqTopic} onChange={(value) => { setPyqTopic(value); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Topic" options={pyqTopicOptions} /></label>
-    </div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-4"><p className="text-xs text-[#73809b]"><strong className="text-[#27314c]">{pyqData.total}</strong> question{pyqData.total === 1 ? "" : "s"} match your selection.</p><span className="rounded-full bg-[#f0edff] px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#6958d2]">{isPyqPractice ? "PYQ DATABASE" : "JEE MAIN + ADVANCED"}</span></div></Card>
+      <label className="text-xs font-bold text-[#46516b]">Subject<ResponsiveSelect value={pyqSubject} onChange={(value) => { setPyqSubject(value); setPyqChapter("all"); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Subject" placeholder="Select a subject" options={pyqSubjectOptions} /></label>
+      <label className="text-xs font-bold text-[#46516b]">Chapter<ResponsiveSelect value={pyqChapter} onChange={(value) => { setPyqChapter(value); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Chapter" placeholder="Select a subject first" options={pyqChapterOptions} disabled={!pyqSubject} /></label>
+      <label className="text-xs font-bold text-[#46516b]">Topic<ResponsiveSelect value={pyqTopic} onChange={(value) => { setPyqTopic(value); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Topic" placeholder="Select a subject first" options={pyqTopicOptions} disabled={!pyqSubject} /></label>
+    </div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-4"><p className="text-xs text-[#73809b]">{pyqSubject ? <><strong className="text-[#27314c]">{pyqData.total}</strong> question{pyqData.total === 1 ? "" : "s"} match your selection.</> : "Select a subject to load questions."}</p><span className="rounded-full bg-[#f0edff] px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#6958d2]">{isPyqPractice ? "PYQ DATABASE" : "JEE MAIN + ADVANCED"}</span></div></Card>
     <div>
+      {!pyqSubject && <Card><p className="text-sm text-[#73809b]">Choose a subject above to view practice questions.</p></Card>}
       {pyqData.error && <Card><p className="text-sm text-[#bd4a5a]">{pyqData.error}</p></Card>}
-      {pyqData.loading && <Card><p className="text-sm text-[#73809b]">Loading published questions...</p></Card>}
-      {!pyqData.error && !pyqData.loading && !filteredPyqs.length && <Card><p className="text-sm text-[#73809b]">No questions are available for this selection yet.</p></Card>}
+      {pyqData.loading && <LoadingExperience variant="practice" compact />}
+      {pyqSubject && !pyqData.error && !pyqData.loading && !filteredPyqs.length && <Card><p className="text-sm text-[#73809b]">No questions are available for this selection yet.</p></Card>}
       {!pyqData.loading && filteredPyqs.map((question, index) => (
         <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
           <PyqQuestionCard question={question} index={(pyqPage - 1) * 20 + index} />

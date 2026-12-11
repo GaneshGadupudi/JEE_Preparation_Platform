@@ -1,4 +1,5 @@
-import sql from "mssql/msnodesqlv8.js";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 
 async function verify() {
   const adminEmail = process.env.ADMIN_EMAIL?.trim();
@@ -8,16 +9,7 @@ async function verify() {
   }
 
   console.log("=== VERIFYING DATABASE STATE ===");
-  const pool = await sql.connect({
-    server: process.env.MSSQL_SERVER || "localhost",
-    database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
-    driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
-    options: {
-      trustedConnection: true,
-      encrypt: false,
-      instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS",
-    },
-  });
+  const pool = await sql.connect(databaseConfig);
 
   const [apps, pyqQ, pyqO, doubtReq, users] = await Promise.all([
     pool.request().query("SELECT COUNT(*) AS total FROM dbo.MentorApplications"),

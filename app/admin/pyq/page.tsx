@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import AdminHeader from "@/components/AdminHeader";
+import LoadingExperience from "@/components/LoadingExperience";
 import QuestionRichText from "@/components/QuestionRichText";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
 
@@ -52,7 +53,7 @@ export default function AdminPyqPage() {
     return {};
   };
 
-  if (access === "loading") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] text-sm text-[#73809b]">Loading...</main>;
+  if (access === "loading") return <LoadingExperience variant="admin" title="Loading question management" description="Checking access and preparing the published question bank." />;
   if (access === "denied") return <main className="grid min-h-screen place-items-center bg-[#f7f8fc] p-6"><section className="max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-8 text-center"><h1 className="text-2xl font-extrabold text-[#18223c]">Admin only</h1><p className="mt-3 text-sm text-[#73809b]">Log in with the admin account to review PYQ questions.</p><Link href="/login" className="mt-6 inline-flex rounded-xl bg-[#6366f1] px-5 py-3 text-sm font-bold text-white">Go to login</Link></section></main>;
 
   return (

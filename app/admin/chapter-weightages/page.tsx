@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, RefreshCw, Save, Search } from "lucide-react";
 import AdminHeader from "@/components/AdminHeader";
+import LoadingExperience from "@/components/LoadingExperience";
 
 const SUBJECTS = ["Physics", "Chemistry", "Mathematics"];
 const EXAMS = [
@@ -172,9 +173,7 @@ export default function ChapterWeightagesPage() {
         onSaveChanges={saveAllChanges}
       />
       {access === "loading" ? (
-        <main className="mx-auto grid min-h-[60vh] max-w-7xl place-items-center px-4 text-sm font-semibold text-[#64708a]">
-          <span className="flex items-center gap-2"><RefreshCw size={17} className="animate-spin" /> Checking admin access…</span>
-        </main>
+        <main className="mx-auto max-w-7xl px-4 py-8"><LoadingExperience variant="admin" compact /></main>
       ) : access === "denied" ? (
         <main className="mx-auto max-w-7xl px-4 py-16 text-center">
           <h1 className="text-xl font-extrabold text-[#27314c]">Admin access required</h1>
@@ -227,9 +226,7 @@ export default function ChapterWeightagesPage() {
           </section>
 
           {loading ? (
-            <div className="grid min-h-40 place-items-center rounded-2xl border border-[#dfe5ef] bg-white text-sm text-[#73809b]">
-              <span className="flex items-center gap-2"><RefreshCw size={16} className="animate-spin" /> Loading chapter data…</span>
-            </div>
+            <LoadingExperience variant="resources" compact title="Loading chapter weightages" description="Preparing chapter data for exam-focused planning." />
           ) : subjectGroups.length === 0 ? (
             <div className="rounded-2xl border border-[#dfe5ef] bg-white p-8 text-center text-sm text-[#73809b]">No chapters match this search.</div>
           ) : subjectGroups.map(({ subject, chapters: subjectChapters }) => (

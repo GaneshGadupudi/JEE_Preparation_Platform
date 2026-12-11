@@ -1,4 +1,5 @@
-import sql from "mssql/msnodesqlv8.js";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 import {
   createWrittenSolutionRequest,
   getMentorWrittenSolutions,
@@ -12,12 +13,7 @@ import { saveSolutionImage, deleteSolutionImage } from "../lib/solutions-storage
 async function run() {
   console.log("=== VERIFYING DAILY PRACTICE AUTO-CAPTURE & MENTOR NAV FLOW ===");
 
-  const pool = await sql.connect({
-    server: "localhost",
-    database: "JEE_Preparation_Platform",
-    driver: "ODBC Driver 18 for SQL Server",
-    options: { trustedConnection: true, encrypt: false, instanceName: "SQLEXPRESS" },
-  });
+  const pool = await sql.connect(databaseConfig);
 
   const studentRes = await pool.request().query("SELECT TOP 1 Id, Name, Email FROM dbo.Users WHERE Role = 'student'");
   const mentorRes = await pool.request().query("SELECT TOP 1 Id, Name, Email FROM dbo.Users WHERE Role = 'mentor'");

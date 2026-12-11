@@ -1,16 +1,6 @@
 import bcrypt from "bcryptjs";
-import sql from "mssql/msnodesqlv8.js";
-
-const config = {
-  server: process.env.MSSQL_SERVER || "localhost",
-  database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
-  driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
-  options: {
-    trustedConnection: true,
-    encrypt: false,
-    instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS",
-  },
-};
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 
 async function main() {
   const email = process.env.ADMIN_EMAIL?.trim();
@@ -24,7 +14,7 @@ async function main() {
     throw new Error("ADMIN_PASSWORD must be at least 12 characters.");
   }
 
-  const pool = await sql.connect(config);
+  const pool = await sql.connect(databaseConfig);
   try {
     const existingRes = await pool.request()
       .input("email", sql.NVarChar(320), normalizedEmail)

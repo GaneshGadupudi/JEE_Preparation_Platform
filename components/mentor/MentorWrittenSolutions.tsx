@@ -20,6 +20,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import QuestionRichText from "@/components/QuestionRichText";
+import LoadingExperience from "@/components/LoadingExperience";
 
 export default function MentorWrittenSolutions() {
   const [activeTab, setActiveTab] = useState("pending"); // "pending" | "assigned" | "completed"
@@ -322,10 +323,7 @@ export default function MentorWrittenSolutions() {
 
       {/* Main Content Area */}
       {loading ? (
-        <div className="py-16 sm:py-20 text-center text-xs sm:text-sm font-semibold text-[#8a95ab]">
-          <RefreshCw size={24} className="mx-auto mb-3 animate-spin text-[#7564ed]" />
-          Loading written solutions queue...
-        </div>
+        <LoadingExperience variant="mentor" compact title="Loading the solution queue" description="Gathering pending requests and assigned mentoring work." />
       ) : activeTab === "pending" ? (
         /* TAB 1: Student Requests (Pending) */
         <div className="space-y-4">

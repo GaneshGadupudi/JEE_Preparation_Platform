@@ -1,15 +1,9 @@
 // One-time, idempotent data migration; it keeps question/option rows and answer flags intact.
-import { createRequire } from "node:module";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 
-const require = createRequire(import.meta.url);
-const sql = require("mssql/msnodesqlv8");
 const migrationName = "RandomizeQuestionBankOptionPositions-v1";
-const pool = await sql.connect({
-  server: process.env.MSSQL_SERVER || "localhost",
-  database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
-  driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
-  options: { trustedConnection: true, encrypt: false, instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS" },
-});
+const pool = await sql.connect(databaseConfig);
 const transaction = new sql.Transaction(pool);
 
 try {

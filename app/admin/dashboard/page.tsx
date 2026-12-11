@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import AdminHeader from "@/components/AdminHeader";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
+import LoadingExperience from "@/components/LoadingExperience";
 
 const STATUS_CONFIG = {
   Pending: {
@@ -364,14 +365,7 @@ export default function AdminDashboardPage() {
   // --- RENDER STATES ---
 
   if (access === "loading") {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#f7f8fc] text-sm text-[#73809b]">
-        <div className="flex flex-col items-center gap-3">
-          <RefreshCw className="h-7 w-7 animate-spin text-[#6366f1]" />
-          <p className="font-semibold tracking-wide text-[#46516b]">Authenticating Admin Access...</p>
-        </div>
-      </main>
-    );
+    return <LoadingExperience variant="admin" />;
   }
 
   if (access === "denied") {

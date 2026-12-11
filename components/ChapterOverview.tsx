@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, BookOpen, ChevronRight, Sigma } from "lucide-react";
 import QuestionRichText from "@/components/QuestionRichText";
+import LoadingExperience from "@/components/LoadingExperience";
 
 const card = "rounded-2xl border border-[#e4e8f1] bg-white p-5";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#7564ed] px-5 py-3 text-sm font-bold text-white shadow-[0_8px_20px_rgba(117,100,237,.2)] hover:bg-[#6655df] disabled:cursor-not-allowed disabled:opacity-40";
@@ -51,7 +52,7 @@ export default function ChapterOverview({ task, chapterId, topicId, onBack, onPr
       {(task.topic || data?.topic) && <p className="mt-1 text-sm font-semibold text-[#73809b]">{task.topic || data.topic}</p>}
     </div>
 
-    {loading && <section className={card} role="status"><p className="text-sm text-[#73809b]">Loading the chapter overview…</p></section>}
+    {loading && <LoadingExperience variant="resources" compact title="Building your chapter overview" description="Organizing key concepts, formulas, and revision points." />}
     {!loading && error && <section className={card} role="alert"><BookOpen className="text-[#7564ed]" /><h2 className="mt-3 text-lg font-extrabold text-[#27314c]">Overview unavailable</h2><p className="mt-2 text-sm leading-6 text-[#73809b]">{error}</p></section>}
     {data && <>
       <section className={card}><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">CHAPTER OVERVIEW</p><p className="mt-3 text-sm leading-7 text-[#46516c]"><QuestionRichText>{data.overview.overview}</QuestionRichText></p></section>

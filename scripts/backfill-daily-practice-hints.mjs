@@ -1,4 +1,5 @@
-import sql from "mssql/msnodesqlv8.js";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 import { generateWithGeminiFallback, getGeminiModelChain, hasGeminiApiKey } from "../lib/gemini-fallback.mjs";
 import { validateMathContent } from "../lib/question-math.mjs";
 import { normalizeQuestionHint } from "../lib/question-hints.mjs";
@@ -13,19 +14,7 @@ if (!Number.isInteger(limit) || limit < 1 || limit > batchSize) {
 }
 if (apply && !hasGeminiApiKey()) throw new Error("GEMINI_API_KEY is required. No hints were generated.");
 
-const config = {
-  server: process.env.MSSQL_SERVER || "localhost",
-  database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
-  driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
-  options: {
-    trustedConnection: true,
-    encrypt: false,
-    instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS",
-  },
-  pool: { max: 1, min: 0, idleTimeoutMillis: 30000 },
-};
-
-const pool = await sql.connect(config);
+const pool = await sql.connect({ ...databaseConfig, pool: { ...databaseConfig.pool, max: 1 } });
 
 try {
   const pending = await pool.request().input("limit", sql.Int, limit).query(`

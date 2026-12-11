@@ -44,7 +44,7 @@ The database migration creates the schema, not a pre-populated question bank. Ad
 
 - **Application:** Next.js 15 App Router, React 19
 - **Styling and icons:** Tailwind CSS 4, Lucide React
-- **Database:** Microsoft SQL Server using `mssql` and `msnodesqlv8`
+- **Database:** Microsoft SQL Server using the standard `mssql` (Tedious) driver
 - **Authentication:** Database-backed accounts, bcrypt password hashes, secure session cookies, and role-based authorization for students, mentors, and admins
 - **Math rendering:** KaTeX
 - **AI:** Google Gemini through `@google/genai`, with a bounded, configurable model fallback chain
@@ -55,7 +55,7 @@ The database migration creates the schema, not a pre-populated question bank. Ad
 
 - Node.js 20.6 or later (Node.js 22 recommended)
 - Microsoft SQL Server
-- On Windows, the Microsoft ODBC Driver 18 for SQL Server; the default SQL connection uses Windows Trusted Authentication
+- SQL Server authentication credentials for a reachable SQL Server instance
 - A Google Gemini API key to use AI Tutor and AI question generation
 
 ## Local setup
@@ -70,9 +70,11 @@ The database migration creates the schema, not a pre-populated question bank. Ad
 
    ```env
    MSSQL_SERVER=localhost
-   MSSQL_INSTANCE=SQLEXPRESS
-   MSSQL_ODBC_DRIVER=ODBC Driver 18 for SQL Server
    MSSQL_DATABASE=JEE_Preparation_Platform
+   MSSQL_USER=your_sql_server_username
+   MSSQL_PASSWORD=your_sql_server_password
+   # Optional for a named local instance.
+   MSSQL_INSTANCE=
    MSSQL_POOL_MAX=20
    MSSQL_REQUEST_TIMEOUT_MS=30000
 

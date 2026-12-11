@@ -35,6 +35,16 @@ html, body { transition: background-color .2s ease, color .2s ease; }
 
 @keyframes login-gate-in { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes login-gate-lock { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(5deg); } }
+@keyframes loading-shimmer { 0% { background-position: 180% 0; } 100% { background-position: -180% 0; } }
+@keyframes loading-orbit { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-3deg); } }
 .login-gate { animation: login-gate-in .5s ease-out both; }
 .login-gate-lock { display: inline-block; animation: login-gate-lock 1.2s ease-in-out .5s 2; transform-origin: 50% 20%; }
-@media (prefers-reduced-motion: reduce) { .login-gate, .login-gate-lock { animation: none; transition: none; } }
+.loading-shimmer {
+  background-image: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.72) 48%, transparent 100%);
+  background-size: 220% 100%;
+  animation: loading-shimmer 1.55s ease-in-out infinite;
+}
+.loading-orbit { animation: loading-orbit 1.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .login-gate, .login-gate-lock, .loading-shimmer, .loading-orbit { animation: none; transition: none; }
+}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, Copy, LogOut, Trophy, Users } from "lucide-react";
 import { Card } from "@/components/TestRoom";
+import LoadingExperience from "@/components/LoadingExperience";
 
 const fmtDay = (iso) => { const [y, m, d] = iso.split("-").map(Number); return new Date(y, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
 
@@ -96,7 +97,7 @@ export default function StudyCircle({ onInvitesChange }) {
       </div>
     </div>}
 
-    {groups === null && !error && <p className="text-sm text-[#8994aa]">Loading...</p>}
+    {groups === null && !error && <LoadingExperience variant="dashboard" compact title="Loading your study circle" description="Gathering your groups, members, and weekly progress." />}
     {groups && !groups.length && <Card className="flex items-center gap-3 text-sm text-[#73809b]"><Users size={20} className="shrink-0 text-[#7564ed]" />You are not in a group yet. Create one or join with a friend&apos;s code to start a leaderboard.</Card>}
 
     {groups?.map((group) => <Card key={group.id}>

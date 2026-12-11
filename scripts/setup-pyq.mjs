@@ -1,16 +1,11 @@
 // Usage: node --env-file=.env.local scripts/setup-pyq.mjs
 // Creates the PYQ schema and synchronizes its taxonomy from lib/curriculum.mjs.
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import sql from "mssql";
+import { databaseConfig } from "./db-config.mjs";
 import { CURRICULUM } from "../lib/curriculum.mjs";
 
-const sql = createRequire(import.meta.url)("mssql/msnodesqlv8");
-const pool = await sql.connect({
-  server: process.env.MSSQL_SERVER || "localhost",
-  database: process.env.MSSQL_DATABASE || "JEE_Preparation_Platform",
-  driver: process.env.MSSQL_ODBC_DRIVER || "ODBC Driver 18 for SQL Server",
-  options: { trustedConnection: true, encrypt: false, instanceName: process.env.MSSQL_INSTANCE || "SQLEXPRESS" },
-});
+const pool = await sql.connect(databaseConfig);
 
 async function findOrCreateSubject(subject) {
   const request = pool.request()

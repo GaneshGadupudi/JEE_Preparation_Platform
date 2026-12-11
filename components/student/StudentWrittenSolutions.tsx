@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import QuestionRichText from "@/components/QuestionRichText";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
+import LoadingExperience from "@/components/LoadingExperience";
 
 export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdated = null }) {
   const [solutions, setSolutions] = useState([]);
@@ -269,10 +270,7 @@ export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdate
 
       {/* Content */}
       {loading ? (
-        <div className="py-20 text-center text-sm font-semibold text-[#8a95ab]">
-          <RefreshCw size={24} className="mx-auto mb-3 animate-spin text-[#7564ed]" />
-          Loading your mentor solutions...
-        </div>
+        <LoadingExperience variant="mentor" compact title="Loading your mentor solutions" description="Gathering requests, answers, and handwritten explanations." />
       ) : activeTab === "completed" ? (
         /* COMPLETED SOLUTIONS LIST */
         <div className="space-y-4">

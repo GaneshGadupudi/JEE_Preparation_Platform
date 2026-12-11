@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, Shield } from "lucide-react";
 import MentorHeader from "@/components/MentorHeader";
 import SiteFooter from "@/components/SiteFooter";
 import MentorWrittenSolutions from "@/components/mentor/MentorWrittenSolutions";
+import LoadingExperience from "@/components/LoadingExperience";
 
 export default function MentorDashboardPage() {
   const [status, setStatus] = useState("loading");
@@ -36,14 +37,7 @@ export default function MentorDashboardPage() {
   }, []);
 
   if (status === "loading") {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[#f7f8fc] p-6">
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#7564ed]/20 border-t-[#7564ed]" />
-          <p className="text-sm font-bold text-[#46516c]">Loading your mentor desk…</p>
-        </div>
-      </main>
-    );
+    return <LoadingExperience variant="mentor" />;
   }
 
   if (status === "unauthenticated" || status === "forbidden") {
