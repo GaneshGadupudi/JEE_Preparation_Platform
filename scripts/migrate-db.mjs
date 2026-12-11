@@ -8,7 +8,7 @@ import { databaseConfig } from "./db-config.mjs";
 const pool = await sql.connect(databaseConfig);
 
 // Order matters: everything references dbo.Users.
-const FILES = ["Users", "Auth", "UserPreferences", "StudyPlan", "Practice", "Tests", "Engagement", "PYQ", "ChapterExamWeightages", "DailyPractice", "StudyCircle", "ChapterOverviews"];
+const FILES = ["Users", "Auth", "UserPreferences", "StudyPlan", "Practice", "Tests", "Engagement", "PYQ", "ChapterExamWeightages", "DailyPractice", "StudyCircle", "ChapterOverviews", "AiTutorUsage"];
 
 for (const name of FILES) {
   await pool.request().batch(await readFile(new URL(`../database/${name}.sql`, import.meta.url), "utf8"));

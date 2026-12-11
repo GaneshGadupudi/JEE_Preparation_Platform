@@ -96,6 +96,10 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
   const [messages, setMessages] = useState<TutorMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
+  const [usageLoading, setUsageLoading] = useState(true);
+  const [usedToday, setUsedToday] = useState(false);
+  const [sessionInProgress, setSessionInProgress] = useState(false);
+  const [usageError, setUsageError] = useState("");
   const [error, setError] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
@@ -108,6 +112,32 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
   useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [messages, loading]);
   useEffect(() => () => {
     for (const url of previewUrls.current) URL.revokeObjectURL(url);
+  }, []);
+
+  const loadUsage = async () => {
+    setUsageLoading(true);
+    setUsageError("");
+    try {
+      const response = await fetch("/api/tutor", { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to check today's AI Tutor availability.");
+      setUsedToday(Boolean(data.usedToday));
+      setSessionInProgress(Boolean(data.inProgress));
+    } catch (error) {
+      setUsageError(error instanceof Error ? error.message : "Unable to check today's AI Tutor availability.");
+    } finally {
+      setUsageLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsage();
+    const handleTutorUsed = () => {
+      setUsedToday(true);
+      setSessionInProgress(false);
+    };
+    window.addEventListener("ai-tutor-used", handleTutorUsed);
+    return () => window.removeEventListener("ai-tutor-used", handleTutorUsed);
   }, []);
 
   const showHint = () => {
@@ -144,6 +174,12 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
+        if (data.code === "AI_TUTOR_DAILY_LIMIT" || data.code === "AI_TUTOR_IN_PROGRESS") {
+          setUsedToday(data.code === "AI_TUTOR_DAILY_LIMIT");
+          setSessionInProgress(data.code === "AI_TUTOR_IN_PROGRESS");
+          setError(data.error || "Your AI Tutor session is unavailable right now.");
+          return;
+        }
         setError(response.status === 401 ? "Your session has expired. Please log in again." : data.error || "The AI Tutor could not answer right now.");
       } else {
         const userMessage: TutorMessage = {
@@ -157,6 +193,9 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         setDraft("");
         setImageFile(null);
         setImagePreview("");
+        setUsedToday(true);
+        setSessionInProgress(false);
+        window.dispatchEvent(new Event("ai-tutor-used"));
       }
     } catch {
       setError("Unable to read the photo or reach the AI Tutor. Check your connection and try again.");
@@ -214,7 +253,17 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         : "Ask your own study question and continue with follow-ups. You can also attach a photo of a question."}
     </p>
 
-    {messages.length > 0 && <div className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1" aria-live="polite">
+    {usageLoading && <div role="status" className="mt-4 rounded-xl border border-[#e6e1f7] bg-[#f8f7ff] p-3 text-xs font-bold text-[#5e4bc1]">Checking today&apos;s free AI Tutor session…</div>}
+    {!usageLoading && usageError && <div role="alert" className="mt-4 rounded-xl border border-[#f0d5d8] bg-[#fff6f6] p-3">
+      <p className="text-xs font-bold leading-5 text-[#a34e5c]">{usageError}</p>
+      <button type="button" onClick={loadUsage} className="mt-2 text-xs font-extrabold text-[#5e4bc1] hover:underline">Try again</button>
+    </div>}
+    {!usageLoading && (usedToday || sessionInProgress) && <div role="status" className="mt-4 rounded-xl border border-[#dcd8fb] bg-[#f4f1ff] p-4">
+      <p className="text-sm font-extrabold text-[#3f356e]">{usedToday ? "Your free AI Tutor session for today is complete." : "Your AI Tutor session is already in progress."}</p>
+      <p className="mt-1 text-xs leading-5 text-[#68738b]">{usedToday ? "You have already used your free AI Tutor session for today. Please come back tomorrow!" : "Finish the session in your other tab before starting another one."}</p>
+    </div>}
+
+    {!usedToday && !sessionInProgress && !usageLoading && !usageError && messages.length > 0 && <div className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1" aria-live="polite">
       {messages.map((message, index) => message.role === "user"
         ? <div key={index} className="ml-6 rounded-2xl rounded-br-md bg-[#7564ed] px-3 py-2 text-sm leading-6 text-white [overflow-wrap:anywhere]">
           <QuestionRichText>{message.text}</QuestionRichText>
@@ -225,7 +274,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
       <div ref={endRef} />
     </div>}
 
-    <form onSubmit={(event) => { event.preventDefault(); ask(); }} className="mt-4">
+    {!usedToday && !sessionInProgress && !usageLoading && !usageError && <form onSubmit={(event) => { event.preventDefault(); ask(); }} className="mt-4">
       {!hasQuestionContext && <>
         <input
           ref={imageInputRef}
@@ -275,12 +324,12 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
       <button type="submit" disabled={loading || (!draft.trim() && !imageFile)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#f0edff] px-4 py-2.5 text-sm font-bold text-[#5e4bc1] transition hover:bg-[#e5e0ff] disabled:cursor-not-allowed disabled:opacity-50">
         {loading ? <>Thinking…</> : <><Send size={16} /> Ask tutor</>}
       </button>
-    </form>
+    </form>}
 
-    <div className="mt-3 flex flex-wrap gap-2">
+    {!usedToday && !sessionInProgress && !usageLoading && !usageError && <div className="mt-3 flex flex-wrap gap-2">
       {suggestions.map(([label, prompt]) => <button key={label} type="button" disabled={loading} onClick={label === "Get a hint" ? showHint : () => ask(prompt)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
       {messages.length > 0 && <button type="button" disabled={loading} onClick={clearChat} className="px-2 py-1.5 text-xs font-bold text-[#8994aa] hover:text-[#5e4bc1] disabled:opacity-50">Clear chat</button>}
-    </div>
+    </div>}
 
     {error && <p role="alert" className="mt-3 rounded-lg bg-[#fff1f1] p-2.5 text-xs font-bold leading-5 text-[#a34e5c]">{error}</p>}
     {children}

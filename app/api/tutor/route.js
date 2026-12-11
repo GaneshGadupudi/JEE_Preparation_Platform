@@ -1,5 +1,6 @@
 import { HttpError, userRoute } from "@/lib/api-user";
 import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
+import { getDb, sql } from "@/lib/db";
 
 const SYSTEM_INSTRUCTION = "You are a patient, encouraging AI Tutor for students. Explain concepts step-by-step using clear examples, structured formatting, and simple language. If the student attaches a question image, read it carefully; if any part is unclear, ask them to clarify instead of guessing.";
 const FORMAT_RULES = [
@@ -15,6 +16,8 @@ const MAX_IMAGE_BASE64_LENGTH = Math.ceil(MAX_IMAGE_BYTES / 3) * 4;
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 const RATE_LIMIT = 20; // questions per student per minute, to protect the free quota
 const RATE_WINDOW_MS = 60000;
+const DAILY_LIMIT_MESSAGE = "You have already used your free AI Tutor session for today. Please come back tomorrow!";
+const CLAIM_TIMEOUT_MINUTES = 10;
 
 const recent = new Map(); // userId -> timestamps of recent requests (per server process)
 function checkRate(userId) {
@@ -23,6 +26,111 @@ function checkRate(userId) {
   if (hits.length >= RATE_LIMIT) throw new HttpError(429, "You are asking questions very quickly. Please wait a minute and try again.");
   hits.push(now);
   recent.set(userId, hits);
+}
+
+async function claimDailyTutorUse(userId) {
+  const pool = await getDb();
+  const transaction = new sql.Transaction(pool);
+  let transactionActive = false;
+  await transaction.begin(sql.ISOLATION_LEVEL.SERIALIZABLE);
+  transactionActive = true;
+  try {
+    const result = await new sql.Request(transaction)
+      .input("userId", sql.Int, userId)
+      .query(`
+        DECLARE @claimToken UNIQUEIDENTIFIER = NEWID();
+        DECLARE @usageDate DATE = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
+        DECLARE @completedAt DATETIME2(0);
+        DECLARE @startedAt DATETIME2(0);
+
+        SELECT @completedAt = CompletedAt, @startedAt = StartedAt
+        FROM dbo.AiTutorUsage WITH (UPDLOCK, HOLDLOCK)
+        WHERE UserId = @userId AND UsageDate = @usageDate;
+
+        IF @completedAt IS NOT NULL
+          SELECT CAST('used' AS VARCHAR(12)) AS State, CAST(NULL AS UNIQUEIDENTIFIER) AS ClaimToken;
+        ELSE IF @startedAt IS NOT NULL AND @startedAt >= DATEADD(MINUTE, -${CLAIM_TIMEOUT_MINUTES}, SYSUTCDATETIME())
+          SELECT CAST('in_progress' AS VARCHAR(12)) AS State, CAST(NULL AS UNIQUEIDENTIFIER) AS ClaimToken;
+        ELSE
+        BEGIN
+          IF @startedAt IS NULL
+            INSERT INTO dbo.AiTutorUsage (UserId, UsageDate, ClaimToken, StartedAt)
+            VALUES (@userId, @usageDate, @claimToken, SYSUTCDATETIME());
+          ELSE
+            UPDATE dbo.AiTutorUsage
+            SET ClaimToken = @claimToken, StartedAt = SYSUTCDATETIME(), CompletedAt = NULL
+            WHERE UserId = @userId AND UsageDate = @usageDate;
+
+          SELECT CAST('claimed' AS VARCHAR(12)) AS State, @claimToken AS ClaimToken;
+        END;
+      `);
+    await transaction.commit();
+    transactionActive = false;
+    const claim = result.recordset[0];
+    if (claim?.State === "used") throw new HttpError(429, DAILY_LIMIT_MESSAGE, "AI_TUTOR_DAILY_LIMIT");
+    if (claim?.State === "in_progress") throw new HttpError(429, "Your AI Tutor session is already in progress in another tab. Please wait for it to finish.", "AI_TUTOR_IN_PROGRESS");
+    if (claim?.State !== "claimed" || !claim.ClaimToken) throw new HttpError(503, "Unable to start your AI Tutor session. Please try again.");
+    return String(claim.ClaimToken);
+  } catch (error) {
+    if (transactionActive) {
+      try {
+        await transaction.rollback();
+      } catch (rollbackError) {
+        console.error("Unable to roll back AI Tutor usage claim:", rollbackError);
+      }
+    }
+    throw error;
+  }
+}
+
+async function completeDailyTutorUse(userId, claimToken) {
+  const pool = await getDb();
+  const result = await pool.request()
+    .input("userId", sql.Int, userId)
+    .input("claimToken", sql.UniqueIdentifier, claimToken)
+    .query(`
+      UPDATE dbo.AiTutorUsage
+      SET CompletedAt = SYSUTCDATETIME()
+      WHERE UserId = @userId
+        AND ClaimToken = @claimToken
+        AND CompletedAt IS NULL;
+    `);
+  if (!result.rowsAffected[0]) {
+    throw new HttpError(409, "Your AI Tutor session could not be completed. Please try again.");
+  }
+}
+
+async function releaseDailyTutorUse(userId, claimToken) {
+  const pool = await getDb();
+  await pool.request()
+    .input("userId", sql.Int, userId)
+    .input("claimToken", sql.UniqueIdentifier, claimToken)
+    .query(`
+      DELETE FROM dbo.AiTutorUsage
+      WHERE UserId = @userId
+        AND ClaimToken = @claimToken
+        AND CompletedAt IS NULL;
+    `);
+}
+
+async function getDailyTutorStatus(userId) {
+  const pool = await getDb();
+  const result = await pool.request()
+    .input("userId", sql.Int, userId)
+    .query(`
+      SELECT
+        CONVERT(CHAR(10), CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE), 23) AS UsageDate,
+        CASE WHEN CompletedAt IS NOT NULL THEN 1 ELSE 0 END AS UsedToday,
+        CASE WHEN CompletedAt IS NULL AND StartedAt >= DATEADD(MINUTE, -${CLAIM_TIMEOUT_MINUTES}, SYSUTCDATETIME()) THEN 1 ELSE 0 END AS InProgress
+      FROM dbo.AiTutorUsage
+      WHERE UserId = @userId AND UsageDate = CAST(DATEADD(MINUTE, 330, SYSUTCDATETIME()) AS DATE);
+    `);
+  const usage = result.recordset[0];
+  return {
+    usageDate: usage?.UsageDate || new Date().toISOString().slice(0, 10),
+    usedToday: Boolean(usage?.UsedToday),
+    inProgress: Boolean(usage?.InProgress),
+  };
 }
 
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
@@ -85,6 +193,8 @@ function toGeminiError(error) {
   return new HttpError(502, error?.message || `The AI Tutor could not answer right now (HTTP ${status || "unknown"}). Please try again.`);
 }
 
+export const GET = userRoute(async ({ userId }) => getDailyTutorStatus(userId));
+
 export const POST = userRoute(async ({ userId, body }) => {
   if (!hasGeminiApiKey()) {
     throw new HttpError(503, "The AI Tutor is not set up yet: GEMINI_API_KEY is missing on the server.");
@@ -94,6 +204,7 @@ export const POST = userRoute(async ({ userId, body }) => {
   const image = validateTutorImage(body.image);
   if (!question && !image) throw new HttpError(400, "Type a question or attach a question photo.");
   checkRate(userId);
+  const claimToken = await claimDailyTutorUse(userId);
 
   const history = (Array.isArray(body.history) ? body.history : [])
     .filter((turn) => turn && (turn.role === "user" || turn.role === "model") && typeof turn.text === "string" && turn.text.trim())
@@ -121,8 +232,12 @@ export const POST = userRoute(async ({ userId, body }) => {
     });
     const reply = response.text?.trim();
     if (!reply) throw new HttpError(502, "The AI Tutor did not return an answer. Try rephrasing your question.");
+    await completeDailyTutorUse(userId, claimToken);
     return { reply };
   } catch (error) {
+    await releaseDailyTutorUse(userId, claimToken).catch((releaseError) => {
+      console.error("Unable to release failed AI Tutor usage claim:", releaseError);
+    });
     if (error instanceof HttpError) throw error;
     console.error("AI Tutor request failed:", {
       status: error?.status,

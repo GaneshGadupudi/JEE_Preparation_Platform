@@ -42,6 +42,7 @@ Newly AI-generated Daily Practice questions have their options shuffled when sav
 | `ChapterExamWeightages.sql` | `ChapterExamWeightages` | – (admin-managed expected questions per exam and chapter) |
 | `DailyPractice.sql` | `DailyPracticeSubtopics`, `DailyPracticeQuestions` (including cached hints and optional handwritten solution images), `DailyPracticeOptions`, `DailyPracticeAttempts`, `DailyPracticeQuestionSetSnapshots` | – (AI-generated questions; daily question sets are snapshotted by India-local date with per-date locking to avoid blocking question writers) |
 | `ChapterOverviews.sql` | `ChapterOverviews` | – (shared, generated chapter and topic revision content) |
+| `AiTutorUsage.sql` | `AiTutorUsage` | – (one atomic AI Tutor session per student, reset at midnight IST) |
 
 Generate and persist missing chapter/topic overviews once with the configured Gemini model. The script skips stored
 overviews and can be safely re-run after an interrupted batch:
@@ -70,6 +71,7 @@ Users ─┬─ UserPreferences (1:1)          Users ─┬─ TestAttempts ─�
        └─ DailyPracticeAttempts ── DailyPracticeQuestions ── DailyPracticeOptions
                                       ├── PyqTopics
                                       └── DailyPracticeSubtopics
+       └─ AiTutorUsage (1 per India-local day after a completed session)
 ```
 
 ## Derived, not stored
