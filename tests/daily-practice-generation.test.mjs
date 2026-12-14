@@ -52,6 +52,16 @@ test("rejects duplicate choices and a missing or ambiguous correct answer", () =
   }
 });
 
+test("rejects questions that duplicate existing topic content after normalization", () => {
+  const duplicate = validQuestion();
+  duplicate.text = "  WHICH PRINCIPLE explains this electrical   circuit? ";
+
+  assert.throws(
+    () => validateGeneratedQuestions([duplicate], 1, [validQuestion().text]),
+    (error) => error instanceof GeneratedQuestionValidationError && /already exists/.test(error.message),
+  );
+});
+
 test("retries malformed model content with validation feedback and returns only a valid batch", async () => {
   const calls = [];
   const invalid = validQuestion();
@@ -70,6 +80,24 @@ test("retries malformed model content with validation feedback and returns only 
   assert.equal(result.questions.length, 1);
   assert.equal(calls[0].feedback, "");
   assert.match(calls[1].feedback, /four distinct options/);
+});
+
+test("retries a question that duplicates existing topic content", async () => {
+  let calls = 0;
+  const result = await generateValidatedQuestionBatch({
+    count: 1,
+    existingQuestions: [validQuestion().text],
+    generate: async ({ feedback }) => {
+      calls += 1;
+      if (calls === 2) assert.match(feedback, /already exists/);
+      const question = validQuestion();
+      if (calls === 2) question.text = "Which law relates electrical resistance to voltage and current?";
+      return { questions: [question], model: "test-model" };
+    },
+  });
+
+  assert.equal(calls, 2);
+  assert.equal(result.questions.length, 1);
 });
 
 test("reports a useful validation failure after bounded retries when content remains invalid", async () => {

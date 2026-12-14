@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdmin } from "@/lib/admin";
-import { createGeneratedQuestions } from "@/lib/daily-practice-db";
+import { createGeneratedQuestions, getDailyPracticeQuestionTexts } from "@/lib/daily-practice-db";
 import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
 import { getTopicContext } from "@/lib/pyq-db";
 import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
@@ -46,6 +46,8 @@ export async function POST(request) {
     const topicContext = await getTopicContext(topicId);
     const topicLookupMs = Date.now() - topicLookupStartedAt;
     if (!topicContext) return NextResponse.json({ error: "The selected topic was not found." }, { status: 400 });
+    phase = "existing question lookup";
+    const existingQuestions = await getDailyPracticeQuestionTexts(topicId);
 
     const difficultyRequest = [1, 2, 3].includes(Number(body.difficulty))
       ? `Use difficulty ${Number(body.difficulty)} for every question (1=Easy, 2=Medium, 3=Hard).`
@@ -95,6 +97,7 @@ export async function POST(request) {
     };
     const generatedBatch = await generateValidatedQuestionBatch({
       count,
+      existingQuestions,
       generate: async ({ attempt, feedback }) => {
         phase = "AI generation";
         const { response, model } = await generateWithGeminiFallback({
@@ -102,7 +105,7 @@ export async function POST(request) {
           request: {
             contents: [{
               role: "user",
-              parts: [{ text: `Create exactly ${count} original JEE practice questions in valid JSON.
+              parts: [{ text: `Create exactly ${count} original JEE practice questions in valid JSON. Questions must be distinct from each other and must not repeat questions already generated for this topic.
 Curriculum: ${topicContext.subject.name} > ${topicContext.chapter.name} > ${topicContext.topic.name}${subtopic ? ` > ${subtopic}` : ""}.
 Target exam: ${["JEE Main", "JEE Advanced"].includes(body.targetExam) ? body.targetExam : "JEE Main"}.
 ${difficultyRequest}
@@ -190,6 +193,9 @@ Return a JSON object with a "questions" array. Each item must have: text, option
         error: error.message,
         technicalExplanation: error.technicalExplanation,
       }, { status: 502 });
+    }
+    if (error?.code === "DAILY_PRACTICE_DUPLICATE_QUESTION") {
+      return NextResponse.json({ error: error.message }, { status: 409 });
     }
     const databaseError = getDatabaseErrorDetails(error);
     if (databaseError) {
