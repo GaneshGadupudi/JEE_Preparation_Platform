@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { getDb, sql } from "@/lib/db";
-import { saveResumeFile } from "@/lib/storage";
+import { prepareResumeFile } from "@/lib/storage";
 import { sendMail } from "@/lib/mailer";
 import { MENTOR_SUBJECTS } from "@/lib/mentor-subject.mjs";
 
@@ -72,50 +72,78 @@ export async function POST(request) {
     const year = new Date().getFullYear();
     const applicationId = `APP-${year}-${randomSuffix}`;
 
-    // Securely upload resume
-    const uploadMeta = await saveResumeFile(resumeFile, applicationId);
+    // Prepare the resume for durable database storage.
+    const uploadMeta = await prepareResumeFile(resumeFile, applicationId);
 
-    // Insert into database
-    const insertRes = await pool.request()
-      .input("appId", sql.NVarChar(50), applicationId)
-      .input("fullName", sql.NVarChar(200), fullName)
-      .input("email", sql.NVarChar(320), email)
-      .input("phone", sql.NVarChar(30), phone)
-      .input("highestQualification", sql.NVarChar(150), highestQualification)
-      .input("institute", sql.NVarChar(250), institute)
-      .input("currentProfession", sql.NVarChar(200), currentProfession)
-      .input("experienceYears", sql.Int, experienceYears)
-      .input("subjects", sql.NVarChar(500), subjects)
-      .input("bio", sql.NVarChar(2000), bio || null)
-      .input("teachingExperience", sql.NVarChar(2000), teachingExperience || null)
-      .input("preferredMode", sql.VarChar(20), ["Online", "Offline", "Hybrid"].includes(preferredMode) ? preferredMode : "Online")
-      .input("linkedInUrl", sql.NVarChar(500), linkedInUrl || null)
-      .input("targetExams", sql.NVarChar(200), targetExams || null)
-      .input("availabilityHours", sql.Int, Number.isNaN(availabilityHours) ? 10 : availabilityHours)
-      .input("resumeFileName", sql.NVarChar(255), uploadMeta.fileName)
-      .input("resumeOriginalName", sql.NVarChar(255), uploadMeta.originalName)
-      .input("resumeFilePath", sql.NVarChar(500), uploadMeta.filePath)
-      .input("resumeFileSize", sql.Int, uploadMeta.fileSize)
-      .input("resumeMimeType", sql.NVarChar(100), uploadMeta.mimeType)
-      .query(`
-        INSERT INTO dbo.MentorApplications (
-          ApplicationId, FullName, Email, Phone, HighestQualification, Institute,
-          CurrentProfession, ExperienceYears, Subjects, Bio, TeachingExperience,
-          PreferredMode, LinkedInUrl, TargetExams, AvailabilityHours,
-          ResumeFileName, ResumeOriginalName, ResumeFilePath, ResumeFileSize, ResumeMimeType,
-          Status
-        )
-        OUTPUT INSERTED.Id
-        VALUES (
-          @appId, @fullName, @email, @phone, @highestQualification, @institute,
-          @currentProfession, @experienceYears, @subjects, @bio, @teachingExperience,
-          @preferredMode, @linkedInUrl, @targetExams, @availabilityHours,
-          @resumeFileName, @resumeOriginalName, @resumeFilePath, @resumeFileSize, @resumeMimeType,
-          'Pending'
-        );
-      `);
+    const transaction = new sql.Transaction(pool);
+    await transaction.begin();
+    let transactionStarted = true;
+    let insertedId;
+    try {
+      const insertRes = await new sql.Request(transaction)
+        .input("appId", sql.NVarChar(50), applicationId)
+        .input("fullName", sql.NVarChar(200), fullName)
+        .input("email", sql.NVarChar(320), email)
+        .input("phone", sql.NVarChar(30), phone)
+        .input("highestQualification", sql.NVarChar(150), highestQualification)
+        .input("institute", sql.NVarChar(250), institute)
+        .input("currentProfession", sql.NVarChar(200), currentProfession)
+        .input("experienceYears", sql.Int, experienceYears)
+        .input("subjects", sql.NVarChar(500), subjects)
+        .input("bio", sql.NVarChar(2000), bio || null)
+        .input("teachingExperience", sql.NVarChar(2000), teachingExperience || null)
+        .input("preferredMode", sql.VarChar(20), ["Online", "Offline", "Hybrid"].includes(preferredMode) ? preferredMode : "Online")
+        .input("linkedInUrl", sql.NVarChar(500), linkedInUrl || null)
+        .input("targetExams", sql.NVarChar(200), targetExams || null)
+        .input("availabilityHours", sql.Int, Number.isNaN(availabilityHours) ? 10 : availabilityHours)
+        .input("resumeFileName", sql.NVarChar(255), uploadMeta.fileName)
+        .input("resumeOriginalName", sql.NVarChar(255), uploadMeta.originalName)
+        .input("resumeFilePath", sql.NVarChar(500), uploadMeta.filePath)
+        .input("resumeFileSize", sql.Int, uploadMeta.fileSize)
+        .input("resumeMimeType", sql.NVarChar(100), uploadMeta.mimeType)
+        .query(`
+          INSERT INTO dbo.MentorApplications (
+            ApplicationId, FullName, Email, Phone, HighestQualification, Institute,
+            CurrentProfession, ExperienceYears, Subjects, Bio, TeachingExperience,
+            PreferredMode, LinkedInUrl, TargetExams, AvailabilityHours,
+            ResumeFileName, ResumeOriginalName, ResumeFilePath, ResumeFileSize, ResumeMimeType,
+            Status
+          )
+          OUTPUT INSERTED.Id
+          VALUES (
+            @appId, @fullName, @email, @phone, @highestQualification, @institute,
+            @currentProfession, @experienceYears, @subjects, @bio, @teachingExperience,
+            @preferredMode, @linkedInUrl, @targetExams, @availabilityHours,
+            @resumeFileName, @resumeOriginalName, @resumeFilePath, @resumeFileSize, @resumeMimeType,
+            'Pending'
+          );
+        `);
 
-    const insertedId = insertRes.recordset[0]?.Id;
+      insertedId = insertRes.recordset[0]?.Id;
+      if (!insertedId) throw new Error("The mentor application was not created.");
+
+      await new sql.Request(transaction)
+        .input("applicationId", sql.Int, insertedId)
+        .input("resumeContent", sql.VarBinary(sql.MAX), uploadMeta.buffer)
+        .query(`
+          INSERT INTO dbo.MentorApplicationResumes (ApplicationId, ResumeContent)
+          VALUES (@applicationId, @resumeContent)
+        `);
+      await transaction.commit();
+      transactionStarted = false;
+    } catch (error) {
+      if (transactionStarted) {
+        try {
+          await transaction.rollback();
+        } catch (rollbackError) {
+          console.error("Mentor application transaction rollback failed.", {
+            originalError: error?.message,
+            rollbackError: rollbackError?.message,
+          });
+        }
+      }
+      throw error;
+    }
 
     // Send confirmation email asynchronously (swallows non-fatal email errors)
     try {

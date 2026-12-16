@@ -33,6 +33,8 @@ Newly AI-generated Daily Practice questions have their options shuffled when sav
 |---|---|---|
 | `Users.sql` | `Users` (including `MustChangePassword`) | – (login/sign-up and first-login password changes) |
 | `Auth.sql` | `PasswordResetTokens` | – (password reset links) |
+| `MentorApplications.sql` | `MentorApplications` | – (mentor applications) |
+| `MentorApplicationResumes.sql` | `MentorApplicationResumes` (durable resume bytes) | – (mentor application files) |
 | `UserPreferences.sql` | `UserPreferences` | – (onboarding / profile) |
 | `StudyPlan.sql` | `StudyPlans`, `StudyPlanTasks`, `ChapterProgress` | `jee-plan`, `jee-completed`, `jee-done`, `jee-scores`, `jee-chapters-done` |
 | `Practice.sql` | `PracticeAnswers`, `MistakeBook` | `jee-answers`, `jee-mistakes` |
@@ -72,6 +74,7 @@ Users ─┬─ UserPreferences (1:1)          Users ─┬─ TestAttempts ─�
                                       ├── PyqTopics
                                       └── DailyPracticeSubtopics
        └─ AiTutorUsage (1 per India-local day after a completed session)
+MentorApplications ── MentorApplicationResumes (resume bytes)
 ```
 
 ## Derived, not stored

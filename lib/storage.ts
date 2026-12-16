@@ -14,9 +14,7 @@ export async function ensureStorageDir() {
   await fs.mkdir(RESUMES_DIR, { recursive: true });
 }
 
-export async function saveResumeFile(file, applicationId) {
-  await ensureStorageDir();
-
+export async function prepareResumeFile(file, applicationId) {
   const originalName = file.name || "resume.pdf";
   const ext = path.extname(originalName).toLowerCase() || ".pdf";
   const allowedExts = [".pdf", ".doc", ".docx"];
@@ -41,17 +39,24 @@ export async function saveResumeFile(file, applicationId) {
   const safeAppId = applicationId.replace(/[^a-zA-Z0-9_-]/g, "");
   const randomSuffix = crypto.randomBytes(6).toString("hex");
   const fileName = `resume_${safeAppId}_${randomSuffix}${ext}`;
-  const filePath = path.join(RESUMES_DIR, fileName);
-
-  await fs.writeFile(filePath, buffer);
 
   return {
     fileName,
-    filePath,
+    filePath: `database:${fileName}`,
     fileSize: buffer.length,
     mimeType,
     originalName,
+    buffer,
   };
+}
+
+export async function saveResumeFile(file, applicationId) {
+  const prepared = await prepareResumeFile(file, applicationId);
+  await ensureStorageDir();
+  const filePath = path.join(RESUMES_DIR, prepared.fileName);
+  await fs.writeFile(filePath, prepared.buffer);
+  const { buffer, ...metadata } = prepared;
+  return { ...metadata, filePath };
 }
 
 export async function getResumeFileBuffer(fileName) {

@@ -19,17 +19,26 @@ export async function GET(request, context) {
     const pool = await getDb();
     const res = await pool.request()
       .input("id", sql.Int, id)
-      .query("SELECT TOP (1) ResumeFileName, ResumeOriginalName, ResumeMimeType FROM dbo.MentorApplications WHERE Id = @id");
+      .query(`
+        SELECT TOP (1) m.ResumeFileName, m.ResumeOriginalName, m.ResumeMimeType, r.ResumeContent
+        FROM dbo.MentorApplications m
+        LEFT JOIN dbo.MentorApplicationResumes r ON r.ApplicationId = m.Id
+        WHERE m.Id = @id
+      `);
 
     const app = res.recordset[0];
     if (!app || !app.ResumeFileName) {
       return NextResponse.json({ error: "Resume file record not found." }, { status: 404 });
     }
 
-    const fileData = await getResumeFileBuffer(app.ResumeFileName);
+    const resumeBuffer = app.ResumeContent ? Buffer.from(app.ResumeContent) : null;
+    const fileData = resumeBuffer?.length
+      ? { buffer: resumeBuffer, size: resumeBuffer.length }
+      : await getResumeFileBuffer(app.ResumeFileName);
     if (!fileData) {
       return NextResponse.json({ error: "Resume file not found on storage." }, { status: 404 });
     }
+    const fileSize = "size" in fileData ? fileData.size : fileData.stat.size;
 
     const mimeType = app.ResumeMimeType || "application/pdf";
     const downloadName = encodeURIComponent(app.ResumeOriginalName || "mentor-resume.pdf");
@@ -39,7 +48,7 @@ export async function GET(request, context) {
       headers: {
         "Content-Type": mimeType,
         "Content-Disposition": `inline; filename="${downloadName}"`,
-        "Content-Length": String(fileData.stat.size),
+        "Content-Length": String(fileSize),
         "Cache-Control": "private, no-cache, no-store, must-revalidate",
       },
     });
