@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { validateQuestion } from "../lib/pyq-validate.js";
+import { validateQuestion } from "../lib/pyq-validate.ts";
 
 const validMcq = {
   exam: "JEE Main",

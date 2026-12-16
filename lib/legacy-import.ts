@@ -13,7 +13,7 @@ function withDay(entries) {
 // The read-notification record has had several shapes over time (array of ids, array of {id, readAt}, or an id -> value map).
 function notificationReads(stored) {
   if (Array.isArray(stored)) return stored.map((e) => (typeof e === "string" ? { id: e, readAt: Date.now() } : e && typeof e.id === "string" ? { id: e.id, readAt: Number(e.readAt) || Date.now() } : null)).filter(Boolean);
-  if (stored && typeof stored === "object") return Object.entries(stored).map(([id, value]) => ({ id, readAt: Number(typeof value === "object" ? value?.readAt : value) || Date.now() }));
+  if (stored && typeof stored === "object") return Object.entries(stored as Record<string, any>).map(([id, value]) => ({ id, readAt: Number(typeof value === "object" ? value?.readAt : value) || Date.now() }));
   return [];
 }
 

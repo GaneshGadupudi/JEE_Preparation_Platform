@@ -75,7 +75,13 @@ async function loadOptions(pool, ids) {
   return result.recordset;
 }
 
-export async function listDailyPracticeQuestions({ status, topicId, page = 1, pageSize = 50 } = {}) {
+export async function listDailyPracticeQuestions({ status, topicId, subjectId, page = 1, pageSize = 50 }: {
+  status?: string;
+  topicId?: number;
+  subjectId?: number;
+  page?: number;
+  pageSize?: number;
+} = {}) {
   const pool = await getDb();
   const request = pool.request().input("offset", sql.Int, (page - 1) * pageSize).input("size", sql.Int, pageSize);
   const filters = [];
@@ -86,6 +92,10 @@ export async function listDailyPracticeQuestions({ status, topicId, page = 1, pa
   if (topicId) {
     request.input("topicId", sql.Int, topicId);
     filters.push("q.TopicId = @topicId");
+  }
+  if (subjectId) {
+    request.input("subjectId", sql.Int, subjectId);
+    filters.push("s.Id = @subjectId");
   }
   const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
   const selectWithTotal = QUESTION_SELECT.replace(
@@ -103,11 +113,18 @@ export async function listDailyPracticeQuestions({ status, topicId, page = 1, pa
   };
 }
 
-export async function getDailyPracticeQuestion(id, { publishedOnly = false } = {}) {
+export async function getDailyPracticeQuestion(id, {
+  publishedOnly = false,
+  subjectId,
+}: {
+  publishedOnly?: boolean;
+  subjectId?: number;
+} = {}) {
   const pool = await getDb();
   const request = pool.request().input("id", sql.BigInt, id);
+  if (subjectId) request.input("subjectId", sql.Int, subjectId);
   const result = await request.query(
-    `SELECT ${QUESTION_SELECT} WHERE q.Id = @id ${publishedOnly ? "AND q.Status = 'Published'" : ""}`,
+    `SELECT ${QUESTION_SELECT} WHERE q.Id = @id ${subjectId ? "AND s.Id = @subjectId" : ""} ${publishedOnly ? "AND q.Status = 'Published'" : ""}`,
   );
   if (!result.recordset[0]) return null;
   const options = await loadOptions(pool, [id]);
@@ -150,14 +167,15 @@ export async function createGeneratedQuestions({ questions, topicId, subtopic, g
     const existingQuestions = await new sql.Request(transaction)
       .input("topicId", sql.Int, topicId)
       .query(`SELECT QuestionText
-        FROM dbo.DailyPracticeQuestions WITH (UPDLOCK, HOLDLOCK, INDEX(IX_DailyPracticeQuestions_Topic))
+        FROM dbo.DailyPracticeQuestions WITH (UPDLOCK, HOLDLOCK)
         WHERE TopicId = @topicId`);
     const seenQuestions = new Set(existingQuestions.recordset.map((row) => normalizeGeneratedQuestionText(row.QuestionText)));
     for (const question of questions) {
       const questionKey = normalizeGeneratedQuestionText(question.text);
       if (seenQuestions.has(questionKey)) {
-        const error = new Error("A matching question already exists for this topic. Please generate a new set.");
-        error.code = "DAILY_PRACTICE_DUPLICATE_QUESTION";
+        const error = Object.assign(new Error("A matching question already exists for this topic. Please generate a new set."), {
+          code: "DAILY_PRACTICE_DUPLICATE_QUESTION",
+        });
         throw error;
       }
       seenQuestions.add(questionKey);
@@ -241,16 +259,42 @@ export async function createGeneratedQuestions({ questions, topicId, subtopic, g
   }
 }
 
-export async function saveDailyPracticeQuestion(id, question, { solutionImage = null, clearSolutionImage = false } = {}) {
+export async function saveDailyPracticeQuestion(id, question, {
+  solutionImage = null,
+  clearSolutionImage = false,
+  subjectId,
+}: {
+  solutionImage?: { fileName: string; mimeType: string } | null;
+  clearSolutionImage?: boolean;
+  subjectId?: number;
+} = {}) {
   const pool = await getDb();
   const transaction = new sql.Transaction(pool);
   let transactionStarted = false;
   try {
     await transaction.begin();
     transactionStarted = true;
+    if (subjectId) {
+      const scopeResult = await new sql.Request(transaction)
+        .input("id", sql.BigInt, id)
+        .input("topicId", sql.Int, question.topicId)
+        .input("subjectId", sql.Int, subjectId)
+        .query(`SELECT q.Id
+          FROM dbo.DailyPracticeQuestions q WITH (UPDLOCK, HOLDLOCK)
+          JOIN dbo.PyqTopics currentTopic ON currentTopic.Id=q.TopicId
+          JOIN dbo.PyqChapters currentChapter ON currentChapter.Id=currentTopic.ChapterId
+          WHERE q.Id=@id AND currentChapter.SubjectId=@subjectId
+            AND EXISTS (
+              SELECT 1
+              FROM dbo.PyqTopics targetTopic
+              JOIN dbo.PyqChapters targetChapter ON targetChapter.Id=targetTopic.ChapterId
+              WHERE targetTopic.Id=@topicId AND targetChapter.SubjectId=@subjectId
+            )`);
+      if (!scopeResult.recordset.length) throw new Error("Question not found or outside the assigned subject.");
+    }
     const subtopicId = await saveSubtopic(transaction, question.topicId, question.subtopic);
     const updateSolutionImage = Boolean(solutionImage || clearSolutionImage);
-    const result = await new sql.Request(transaction).input("id", sql.BigInt, id)
+    const updateRequest = new sql.Request(transaction).input("id", sql.BigInt, id)
       .input("topicId", sql.Int, question.topicId)
       .input("subtopicId", sql.Int, subtopicId)
       .input("text", sql.NVarChar(sql.MAX), question.text.trim())
@@ -260,15 +304,21 @@ export async function saveDailyPracticeQuestion(id, question, { solutionImage = 
       .input("targetExam", sql.NVarChar(30), question.targetExam || null)
       .input("setSolutionImage", sql.Bit, updateSolutionImage ? 1 : 0)
       .input("solutionImageFileName", sql.NVarChar(255), solutionImage?.fileName || null)
-      .input("solutionImageMimeType", sql.NVarChar(100), solutionImage?.mimeType || null)
-      .query(`UPDATE dbo.DailyPracticeQuestions
+      .input("solutionImageMimeType", sql.NVarChar(100), solutionImage?.mimeType || null);
+    if (subjectId) updateRequest.input("subjectId", sql.Int, subjectId);
+    const result = await updateRequest.query(`UPDATE dbo.DailyPracticeQuestions
         SET TopicId=@topicId, SubtopicId=@subtopicId, QuestionText=@text, CorrectExplanation=@explanation, Hint=@hint,
           Difficulty=@difficulty, TargetExam=@targetExam,
           SolutionImageFileName=CASE WHEN @setSolutionImage=1 THEN @solutionImageFileName ELSE SolutionImageFileName END,
           SolutionImageMimeType=CASE WHEN @setSolutionImage=1 THEN @solutionImageMimeType ELSE SolutionImageMimeType END,
           Status='PendingReview', ReviewedBy=NULL, ReviewedAt=NULL,
           PublishedAt=NULL, RejectionReason=NULL, UpdatedAt=SYSUTCDATETIME()
-        WHERE Id=@id;
+        WHERE Id=@id ${subjectId ? `AND EXISTS (
+          SELECT 1
+          FROM dbo.PyqTopics targetTopic
+          JOIN dbo.PyqChapters targetChapter ON targetChapter.Id=targetTopic.ChapterId
+          WHERE targetTopic.Id=@topicId AND targetChapter.SubjectId=@subjectId
+        )` : ""};
         SELECT @@ROWCOUNT AS Updated;`);
     if (!Number(result.recordset[0]?.Updated)) throw new Error("Question not found.");
     await new sql.Request(transaction).input("id", sql.BigInt, id)
@@ -291,33 +341,48 @@ export async function saveDailyPracticeQuestion(id, question, { solutionImage = 
   }
 }
 
-export async function setDailyPracticeStatus(id, status, adminId, rejectionReason = null) {
+export async function setDailyPracticeStatus(id, status, adminId, rejectionReason = null, subjectId?: number) {
   const pool = await getDb();
-  const result = await pool.request().input("id", sql.BigInt, id).input("status", sql.VarChar(16), status)
+  const request = pool.request().input("id", sql.BigInt, id).input("status", sql.VarChar(16), status)
     .input("adminId", sql.Int, adminId).input("reason", sql.NVarChar(500), rejectionReason)
-    .query(`UPDATE dbo.DailyPracticeQuestions
+    .input("subjectId", sql.Int, subjectId ?? null);
+  const result = await request.query(`UPDATE q
       SET Status=@status, ReviewedBy=@adminId, ReviewedAt=SYSUTCDATETIME(),
         PublishedAt=CASE WHEN @status='Published' THEN SYSUTCDATETIME() ELSE NULL END,
         RejectionReason=@reason, UpdatedAt=SYSUTCDATETIME()
-      WHERE Id=@id`);
-  if (!result.rowsAffected[0]) throw new Error("Question not found.");
+      FROM dbo.DailyPracticeQuestions q
+      JOIN dbo.PyqTopics t ON t.Id=q.TopicId
+      JOIN dbo.PyqChapters c ON c.Id=t.ChapterId
+      WHERE q.Id=@id AND (@subjectId IS NULL OR c.SubjectId=@subjectId)`);
+  if (!result.rowsAffected[0]) {
+    if (subjectId) return false;
+    throw new Error("Question not found.");
+  }
+  return true;
 }
 
-export async function publishAllApprovedDailyPracticeQuestions(adminId) {
+export async function publishAllApprovedDailyPracticeQuestions(adminId, subjectId?: number) {
   const pool = await getDb();
-  const result = await pool.request().input("adminId", sql.Int, adminId).query(`
+  const result = await pool.request().input("adminId", sql.Int, adminId)
+    .input("subjectId", sql.Int, subjectId ?? null).query(`
     DECLARE @MissingHintCount INT = (
-      SELECT COUNT(*) FROM dbo.DailyPracticeQuestions
-      WHERE Status='Approved' AND LEN(LTRIM(RTRIM(ISNULL(Hint, N'')))) < 10
+      SELECT COUNT(*) FROM dbo.DailyPracticeQuestions q
+      JOIN dbo.PyqTopics t ON t.Id=q.TopicId
+      JOIN dbo.PyqChapters c ON c.Id=t.ChapterId
+      WHERE q.Status='Approved' AND (@subjectId IS NULL OR c.SubjectId=@subjectId)
+        AND LEN(LTRIM(RTRIM(ISNULL(q.Hint, N'')))) < 10
     );
     IF @MissingHintCount > 0
       SELECT 0 AS PublishedCount, @MissingHintCount AS MissingHintCount;
     ELSE
     BEGIN
-      UPDATE dbo.DailyPracticeQuestions
+      UPDATE q
       SET Status='Published', ReviewedBy=@adminId, ReviewedAt=SYSUTCDATETIME(),
         PublishedAt=SYSUTCDATETIME(), UpdatedAt=SYSUTCDATETIME()
-      WHERE Status='Approved';
+      FROM dbo.DailyPracticeQuestions q
+      JOIN dbo.PyqTopics t ON t.Id=q.TopicId
+      JOIN dbo.PyqChapters c ON c.Id=t.ChapterId
+      WHERE q.Status='Approved' AND (@subjectId IS NULL OR c.SubjectId=@subjectId);
       SELECT @@ROWCOUNT AS PublishedCount, 0 AS MissingHintCount;
     END
   `);
@@ -444,7 +509,7 @@ export async function listPublishedDailyPracticeQuestions(limit = 9) {
       : [];
     const selectedQuestions = result.recordset.map((row) => {
       const options = row.Source === "daily" ? dailyOptions : pyqOptions;
-      const mapped = row.Source === "daily"
+      const mapped: Record<string, any> = row.Source === "daily"
         ? mapQuestion({
           ...row,
           QuestionType: row.QuestionType,
@@ -561,18 +626,28 @@ export async function recordDailyPracticeAttempt(userId, questionId, selectedOpt
   };
 }
 
-export async function getDailyPracticeCounts() {
+export async function getDailyPracticeCounts(subjectId?: number) {
   const pool = await getDb();
-  const result = await pool.request().query(
-    "SELECT Status, COUNT(*) AS Total FROM dbo.DailyPracticeQuestions GROUP BY Status",
-  );
+  const request = pool.request();
+  if (subjectId) request.input("subjectId", sql.Int, subjectId);
+  const result = await request.query(`SELECT q.Status, COUNT(*) AS Total
+    FROM dbo.DailyPracticeQuestions q
+    ${subjectId ? `JOIN dbo.PyqTopics t ON t.Id=q.TopicId
+      JOIN dbo.PyqChapters c ON c.Id=t.ChapterId` : ""}
+    ${subjectId ? "WHERE c.SubjectId=@subjectId" : ""}
+    GROUP BY q.Status`);
   return Object.fromEntries(result.recordset.map((row) => [row.Status, Number(row.Total)]));
 }
 
-export async function getDailyPracticeSubtopics() {
+export async function getDailyPracticeSubtopics(subjectId?: number) {
   const pool = await getDb();
-  const result = await pool.request().query(
-    "SELECT Id, TopicId, Name FROM dbo.DailyPracticeSubtopics ORDER BY TopicId, Name",
-  );
+  const request = pool.request();
+  if (subjectId) request.input("subjectId", sql.Int, subjectId);
+  const result = await request.query(`SELECT st.Id, st.TopicId, st.Name
+    FROM dbo.DailyPracticeSubtopics st
+    ${subjectId ? `JOIN dbo.PyqTopics t ON t.Id=st.TopicId
+      JOIN dbo.PyqChapters c ON c.Id=t.ChapterId
+      WHERE c.SubjectId=@subjectId` : ""}
+    ORDER BY st.TopicId, st.Name`);
   return result.recordset.map((row) => ({ id: Number(row.Id), topicId: Number(row.TopicId), name: row.Name }));
 }

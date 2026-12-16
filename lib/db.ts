@@ -51,8 +51,7 @@ async function connectWithRetry() {
       return await sql.connect(config);
     } catch (error) {
       if (!retryableConnectionError(error) || attempt === maxAttempts) {
-        const wrapped = new Error(`Unable to connect to MS SQL Server: ${error.message}`, { cause: error });
-        wrapped.code = error.code;
+        const wrapped = Object.assign(new Error(`Unable to connect to MS SQL Server: ${error.message}`, { cause: error }), { code: error.code });
         throw wrapped;
       }
       const delayMs = attempt * 250;

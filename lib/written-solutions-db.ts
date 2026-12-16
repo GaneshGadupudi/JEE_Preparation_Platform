@@ -1,5 +1,5 @@
-import { getDb, sql } from "./db.js";
-import { deleteSolutionImage, deleteQuestionImage } from "./solutions-storage.js";
+import { getDb, sql } from "./db.ts";
+import { deleteSolutionImage, deleteQuestionImage } from "./solutions-storage.ts";
 import crypto from "node:crypto";
 
 /**

@@ -6,7 +6,7 @@ import {
   setDailyPracticeStatus,
 } from "@/lib/daily-practice-db";
 import { getTaxonomy } from "@/lib/pyq-db";
-import { normalizeQuestionHint } from "@/lib/question-hints.mjs";
+import { validDailyPracticeQuestion } from "@/lib/daily-practice-validation";
 import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
@@ -14,29 +14,6 @@ import {
   deleteSolutionImage,
   saveSolutionImage,
 } from "@/lib/solutions-storage";
-
-function validQuestion(question) {
-  const errors = [];
-  if (!Number.isInteger(Number(question.topicId)) || Number(question.topicId) < 1) errors.push("Select a topic.");
-  if (typeof question.text !== "string" || question.text.trim().length < 15) errors.push("Question text is too short.");
-  if (typeof question.explanation !== "string" || question.explanation.trim().length < 5) errors.push("Add a detailed correct-answer explanation.");
-  try {
-    normalizeQuestionHint(question.hint);
-  } catch (error) {
-    errors.push(error.message);
-  }
-  if (String(question.subtopic || "").trim().length > 150) errors.push("Subtopic must be 150 characters or fewer.");
-  if (![1, 2, 3].includes(Number(question.difficulty))) errors.push("Select a difficulty.");
-  if (question.targetExam && !["JEE Main", "JEE Advanced"].includes(question.targetExam)) errors.push("Select a valid target exam.");
-  if (!Array.isArray(question.options) || question.options.length !== 4) errors.push("Provide exactly four options.");
-  else {
-    if (question.options.some((option) => !option || typeof option.text !== "string" || !option.text.trim())) errors.push("All four options need text.");
-    if (new Set(question.options.map((option) => String(option?.text || "").trim().toLowerCase())).size !== 4) errors.push("Options must be distinct.");
-    if (question.options.filter((option) => option?.isCorrect === true).length !== 1) errors.push("Select exactly one correct option.");
-    if (question.options.some((option) => option?.explanation != null && typeof option.explanation !== "string")) errors.push("Option explanations must be text.");
-  }
-  return errors;
-}
 
 export async function PUT(request, { params }) {
   try {
@@ -73,7 +50,7 @@ export async function PUT(request, { params }) {
     if (!Number.isSafeInteger(id) || id < 1 || !question || typeof question !== "object") {
       return NextResponse.json({ error: "Invalid question." }, { status: 400 });
     }
-    const errors = validQuestion(question);
+    const errors = validDailyPracticeQuestion(question);
     if (errors.length) return NextResponse.json({ error: "Fix the following before saving.", problems: errors }, { status: 422 });
     const taxonomy = await getTaxonomy({ includeStats: false, includeWeightages: false });
     const topicExists = taxonomy.some((subject) => subject.chapters.some((chapter) =>
@@ -129,12 +106,12 @@ export async function POST(request, { params }) {
     if (!question) return NextResponse.json({ error: "Question not found." }, { status: 404 });
     if (action === "approve") {
       if (question.status !== "PendingReview") return NextResponse.json({ error: "Only pending questions can be approved." }, { status: 409 });
-      const problems = validQuestion(question);
+      const problems = validDailyPracticeQuestion(question);
       if (problems.length) return NextResponse.json({ error: "Fix these problems before approval.", problems }, { status: 422 });
       await setDailyPracticeStatus(id, "Approved", admin.id);
     } else if (action === "publish") {
       if (question.status !== "Approved") return NextResponse.json({ error: "Approve the question before publishing." }, { status: 409 });
-      const problems = validQuestion(question);
+      const problems = validDailyPracticeQuestion(question);
       if (problems.length) return NextResponse.json({ error: "Fix these problems before publishing.", problems }, { status: 422 });
       await setDailyPracticeStatus(id, "Published", admin.id);
     } else if (action === "reject") {

@@ -216,7 +216,9 @@ export const POST = userRoute(async ({ userId, body }) => {
   const systemInstruction = [SYSTEM_INSTRUCTION, FORMAT_RULES, describeContext(body.context)].filter(Boolean).join("\n\n");
 
   try {
-    const userParts = [{ text: question || "Please read the attached question image and help me understand it." }];
+    const userParts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
+      { text: question || "Please read the attached question image and help me understand it." },
+    ];
     if (image) userParts.push({ inlineData: image });
     const { response } = await generateWithGeminiFallback({
       operation: "AI Tutor",

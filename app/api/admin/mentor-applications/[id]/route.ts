@@ -1,11 +1,14 @@
-import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { adminRoute } from "@/lib/admin";
 import { getDb, sql } from "@/lib/db";
 import { HttpError } from "@/lib/api-user";
 import { sendMail } from "@/lib/mailer";
 import { createPasswordSetupToken, generateActivationLink } from "@/lib/password-reset";
-import { createMentorActivationEmail } from "@/lib/mentor-activation";
+import {
+  createMentorActivationEmail,
+  createMentorTemporaryPasswordEmail,
+} from "@/lib/mentor-activation";
+import { generateTemporaryPassword } from "@/lib/temporary-password.mjs";
 
 const VALID_STATUSES = ["Pending", "Under Review", "Interview Scheduled", "Accepted", "Declined"];
 
@@ -137,10 +140,11 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
       WHERE Id = @id
     `);
 
-  // If application was Accepted: ensure mentor account exists and generate activation link
+  // Provision new mentor accounts only after approval.
   let userAccountCreated = false;
   let userRoleUpdated = false;
   let activationLink = null;
+  let temporaryPassword = null;
 
   if (nextStatus === "Accepted") {
     const normalizedEmail = current.Email.trim().toLowerCase();
@@ -162,10 +166,8 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
         userRoleUpdated = true;
       }
     } else {
-      // 2. Provision new user account with Role = 'mentor' and a secure random temporary hash
-      // The mentor will set their real password through the activation link
-      const randomSeed = crypto.randomBytes(32).toString("hex");
-      const tempHash = await bcrypt.hash(randomSeed, 12);
+      temporaryPassword = generateTemporaryPassword();
+      const tempHash = await bcrypt.hash(temporaryPassword, 12);
 
       const createUserRes = await pool.request()
         .input("name", sql.NVarChar(200), current.FullName.trim())
@@ -173,17 +175,17 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
         .input("passwordHash", sql.NVarChar(255), tempHash)
         .input("role", sql.VarChar(20), "mentor")
         .query(`
-          INSERT INTO dbo.Users (Name, Email, PasswordHash, Role)
+          INSERT INTO dbo.Users (Name, Email, PasswordHash, Role, MustChangePassword)
           OUTPUT INSERTED.Id, INSERTED.Name, INSERTED.Email, INSERTED.Role
-          VALUES (@name, @email, @passwordHash, @role)
+          VALUES (@name, @email, @passwordHash, @role, 1)
         `);
 
       targetUserId = createUserRes.recordset[0].Id;
       userAccountCreated = true;
     }
 
-    // 3. Generate a secure, one-time activation / set-password token (valid for 72 hours)
-    if (targetUserId) {
+    // Existing accounts keep their current password and use the established setup link.
+    if (targetUserId && !temporaryPassword) {
       const { token } = await createPasswordSetupToken(targetUserId, 72 * 60);
       activationLink = generateActivationLink(token, process.env.APP_URL);
     }
@@ -193,20 +195,29 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
   const statusChanged = nextStatus !== current.Status;
   let emailSent = null;
   let emailWarning = null;
-  if (statusChanged && body?.notifyApplicant !== false) {
+  if ((statusChanged && body?.notifyApplicant !== false) || temporaryPassword) {
     try {
       if (nextStatus === "Accepted") {
         const appUrl = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
         const loginUrl = `${appUrl}/login`;
-        const actionUrl = activationLink || loginUrl;
-
-        emailSent = await sendMail(createMentorActivationEmail({
-          email: current.Email,
-          fullName: current.FullName,
-          applicationId: current.ApplicationId,
-          activationUrl: actionUrl,
-          loginUrl,
-        }));
+        if (temporaryPassword) {
+          emailSent = await sendMail(createMentorTemporaryPasswordEmail({
+            email: current.Email,
+            fullName: current.FullName,
+            applicationId: current.ApplicationId,
+            temporaryPassword,
+            loginUrl,
+          }));
+        } else {
+          const actionUrl = activationLink || loginUrl;
+          emailSent = await sendMail(createMentorActivationEmail({
+            email: current.Email,
+            fullName: current.FullName,
+            applicationId: current.ApplicationId,
+            activationUrl: actionUrl,
+            loginUrl,
+          }));
+        }
       } else if (nextStatus === "Interview Scheduled" && interviewDate) {
         const formattedDate = new Date(interviewDate).toLocaleDateString("en-US", {
           weekday: "long",
@@ -281,9 +292,10 @@ export const PATCH = adminRoute(async ({ admin, params, body }) => {
     activationLinkGenerated: Boolean(activationLink),
     emailSent,
     emailWarning,
+    temporaryPasswordGenerated: Boolean(temporaryPassword),
     application: updatedRow ? formatApplication(updatedRow) : null,
     message: emailWarning || (userAccountCreated
-      ? `Accepted! Created mentor account for ${current.FullName} and sent activation/password setup link.`
+      ? `Accepted! Created mentor account for ${current.FullName} and sent a temporary password. They must change it at first login.`
       : userRoleUpdated
       ? `Accepted! Role upgraded to Mentor for ${current.FullName} and activation link sent to ${current.Email}.`
       : `Application updated to '${nextStatus}'.`),

@@ -10,12 +10,12 @@ import {
   getStudentWrittenSolutions,
   purgeExpiredWrittenSolutions,
   getWrittenSolutionById,
-} from "../lib/written-solutions-db.js";
+} from "../lib/written-solutions-db.ts";
 import {
   saveSolutionImage,
   getSolutionImageBuffer,
   deleteSolutionImage,
-} from "../lib/solutions-storage.js";
+} from "../lib/solutions-storage.ts";
 
 async function run() {
   console.log("=== STARTING WRITTEN SOLUTIONS END-TO-END TEST ===");

@@ -27,6 +27,13 @@ export default function LoginPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Unable to log in.");
+      if (data.mustChangePassword) {
+        if (typeof data.passwordSetupUrl !== "string" || !data.passwordSetupUrl.startsWith("/reset-password?token=")) {
+          throw new Error("Unable to start the required password change. Please try again.");
+        }
+        window.location.href = data.passwordSetupUrl;
+        return;
+      }
 
       // Role-based redirection
       if (data.user?.role === "admin") {

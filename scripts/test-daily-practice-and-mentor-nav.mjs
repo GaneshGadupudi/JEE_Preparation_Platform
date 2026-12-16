@@ -7,8 +7,8 @@ import {
   submitWrittenSolution,
   getStudentWrittenSolutions,
   purgeExpiredWrittenSolutions,
-} from "../lib/written-solutions-db.js";
-import { saveSolutionImage, deleteSolutionImage } from "../lib/solutions-storage.js";
+} from "../lib/written-solutions-db.ts";
+import { saveSolutionImage, deleteSolutionImage } from "../lib/solutions-storage.ts";
 
 async function run() {
   console.log("=== VERIFYING DAILY PRACTICE AUTO-CAPTURE & MENTOR NAV FLOW ===");

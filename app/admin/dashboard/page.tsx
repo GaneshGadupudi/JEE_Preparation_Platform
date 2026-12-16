@@ -259,7 +259,7 @@ export default function AdminDashboardPage() {
     const ok = await updateApplication(
       app.id,
       { status: "Accepted" },
-      `Accepted! ${app.fullName} is now an approved Mentor.`
+      `Accepted! ${app.fullName} can follow the login instructions sent to their registered email.`
     );
     if (ok && isDetailOpen) setIsDetailOpen(false);
   };

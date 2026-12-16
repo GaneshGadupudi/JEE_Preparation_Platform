@@ -4,7 +4,12 @@ let transport;
 
 // Sends through the SMTP server configured in the environment (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM).
 // Without SMTP_HOST, return false without logging message contents such as activation links.
-export async function sendMail({ to, subject, text, html }) {
+export async function sendMail({ to, subject, text, html }: {
+  to: string;
+  subject: string;
+  text: string;
+  html?: string;
+}) {
   if (!process.env.SMTP_HOST) {
     console.error("Email not sent: SMTP_HOST is not configured.");
     return false;

@@ -3,7 +3,14 @@ import { getSession } from "@/lib/auth-server";
 import { getDatabaseErrorDetails } from "@/lib/db-errors.mjs";
 
 export class HttpError extends Error {
-  constructor(status, message, code) { super(message); this.status = status; this.code = code; }
+  status: number;
+  code?: string;
+
+  constructor(status: number, message: string, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
 }
 
 // Wraps a route handler for logged-in students: checks the session, parses the JSON body, and turns errors into JSON responses.

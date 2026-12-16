@@ -21,7 +21,7 @@ export const POST = userRoute(async ({ userId }) => {
   const weekStart = weekStartKey(today);
   const state = await getState(userId, { today, contestKey: undefined });
   const { answers = [], histories = {}, mistakes = [] } = state;
-  const mocks = (histories.mock || []).filter((m) => m != null && Number.isFinite(m.score));
+  const mocks = ((histories as { mock?: any[] }).mock || []).filter((m) => m != null && Number.isFinite(m.score));
 
   const inWeek = (d) => d >= weekStart && d <= today;
   const weekAnswers = answers.filter((a) => inWeek(a.d));

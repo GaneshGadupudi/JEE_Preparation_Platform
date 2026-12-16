@@ -13,8 +13,8 @@ export function summarize({ answers, done, timeLog, mockHistory = [], hoursPerDa
   const correct = answers.filter((a) => a.ok).length;
   const accuracy = answers.length ? Math.round((correct / answers.length) * 100) : null;
 
-  const subjects = {};
-  const chapters = {};
+  const subjects: Record<string, { subject: string; correct: number; total: number }> = {};
+  const chapters: Record<string, { subject: string; chapter: string; correct: number; total: number }> = {};
   const chapterNames = new Map();
   for (const chapter of curriculumChapters) for (const alias of chapter.aliases || []) {
     chapterNames.set(`${chapter.subject}:${alias}`, chapter.chapter);
@@ -61,7 +61,6 @@ export function summarize({ answers, done, timeLog, mockHistory = [], hoursPerDa
     week,
     weekMinutes,
     weekTarget: Math.max(1, parseInt(hoursPerDay, 10) || 2) * 7 * 60,
-    accuracy,
     achievements: [
       ["First step", "Answer your first practice question", answers.length >= 1],
       ["Daily finisher", "Answer every question in the daily practice set", dailyToday.size >= dailySetSize],
@@ -81,8 +80,8 @@ export function summarize({ answers, done, timeLog, mockHistory = [], hoursPerDa
 
 // chapters: the full curriculum list, e.g. allChapters from lib/plan.js [{ id, subject, chapter }]
 export function strengthMap({ answers, chapters }) {
-  const byChapter = {};
-  const chapterByKey = new Map();
+  const byChapter: Record<string, { correct: number; total: number }> = {};
+  const chapterByKey = new Map<string, string>();
   for (const chapter of chapters) {
     chapterByKey.set(chapter.id, chapter.id);
     for (const alias of chapter.aliases || []) chapterByKey.set(`${chapter.subject}:${alias}`, chapter.id);
@@ -101,7 +100,7 @@ export function strengthMap({ answers, chapters }) {
     return { subject: c.subject, category: c.category, chapter: c.chapter, id: c.id, correct: row.correct, total: row.total, accuracy, strength };
   });
 
-  const subjectMap = {};
+  const subjectMap: Record<string, typeof chaptersOut> = {};
   for (const c of chaptersOut) {
     const list = subjectMap[c.subject] || (subjectMap[c.subject] = []);
     list.push(c);

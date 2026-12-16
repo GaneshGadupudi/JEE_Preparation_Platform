@@ -31,7 +31,7 @@ Newly AI-generated Daily Practice questions have their options shuffled when sav
 
 | File | Tables | Replaces browser localStorage |
 |---|---|---|
-| `Users.sql` | `Users` | – (login/sign-up) |
+| `Users.sql` | `Users` (including `MustChangePassword`) | – (login/sign-up and first-login password changes) |
 | `Auth.sql` | `PasswordResetTokens` | – (password reset links) |
 | `UserPreferences.sql` | `UserPreferences` | – (onboarding / profile) |
 | `StudyPlan.sql` | `StudyPlans`, `StudyPlanTasks`, `ChapterProgress` | `jee-plan`, `jee-completed`, `jee-done`, `jee-scores`, `jee-chapters-done` |
@@ -81,7 +81,7 @@ Streaks, accuracy, weekly study minutes, and the "done" log are calculated from 
 
 ## How the app reads and writes this data
 
-All of a student's data goes through `lib/user-data.js` (server) and the routes under `app/api/me/`:
+All of a student's data goes through `lib/user-data.ts` (server) and the routes under `app/api/me/`:
 
 | Route | Purpose |
 |---|---|
@@ -104,3 +104,8 @@ The only thing still in the browser is a copy of the theme (`jee-theme`), so the
 `POST /api/auth/forgot-password` emails a one-hour, single-use link (only a SHA-256 hash of the token is stored in `PasswordResetTokens`);
 `GET/POST /api/auth/reset-password` checks the link and sets the new password. Configure email with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
 `SMTP_PASS`, `MAIL_FROM` and set `APP_URL` (the public site address) in `.env.local`. Without `SMTP_HOST`, email is not sent.
+
+New mentor accounts receive a cryptographically random temporary password by email after an admin accepts their application. The password
+is stored only as a bcrypt hash, and `Users.MustChangePassword` requires the mentor to set a new password before receiving an authenticated
+session. `Users.sql` adds this column with a default of `0` for existing users; apply the normal idempotent database migration before deploying
+the application code.

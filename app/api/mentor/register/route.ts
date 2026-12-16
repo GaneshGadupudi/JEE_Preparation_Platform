@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { getDb, sql } from "@/lib/db";
 import { saveResumeFile } from "@/lib/storage";
 import { sendMail } from "@/lib/mailer";
+import { MENTOR_SUBJECTS } from "@/lib/mentor-subject.mjs";
 
 export async function POST(request) {
   try {
@@ -35,7 +36,7 @@ export async function POST(request) {
     if (!institute) errors.push("College/University or Institution is required.");
     if (!currentProfession) errors.push("Current Profession or Designation is required.");
     if (Number.isNaN(experienceYears) || experienceYears < 0) errors.push("Total Years of Experience must be 0 or greater.");
-    if (!subjects) errors.push("At least one Area of Expertise or Subject is required.");
+    if (!MENTOR_SUBJECTS.includes(subjects)) errors.push("Choose Mathematics, Physics, or Chemistry as your subject.");
     // Short Professional Bio and Teaching/Mentoring Experience are now optional
     if (!resumeFile || typeof resumeFile.arrayBuffer !== "function" || resumeFile.size === 0) {
       errors.push("Resume document is required (PDF or Word format, max 5MB).");

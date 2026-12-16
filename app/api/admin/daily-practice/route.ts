@@ -38,8 +38,7 @@ export async function GET(request) {
           code: error?.code,
           message: error?.message,
         });
-        const contextualError = new Error(error?.message || "Daily Practice database query failed.", { cause: error });
-        contextualError.databaseOperation = operation;
+        const contextualError = Object.assign(new Error(error?.message || "Daily Practice database query failed.", { cause: error }), { databaseOperation: operation });
         throw contextualError;
       } finally {
         console.info("Daily Practice admin query finished.", { operation, durationMs: Date.now() - startedAt });

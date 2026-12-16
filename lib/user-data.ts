@@ -37,12 +37,12 @@ async function inTransaction(work) {
 
 export async function getState(userId, { today, contestKey }) {
   const pool = await getDb();
-  const q = (query, params = {}) => {
+  const q = (query, params: Record<string, [any, any]> = {}) => {
     const request = pool.request().input("u", sql.Int, userId);
     for (const [name, [type, value]] of Object.entries(params)) request.input(name, type, value);
     return request.query(query).then((r) => r.recordset);
   };
-  const todayParam = { today: [sql.NVarChar(10), day(today) || "1970-01-01"] };
+  const todayParam: Record<string, [any, any]> = { today: [sql.NVarChar(10), day(today) || "1970-01-01"] };
 
   const [planRows, taskRows, doneRows, chapterRows, answerRows, mistakeRows, attemptRows, testAnswerRows, registration, readRows, settings, mentorRows, missedTaskRows] = await Promise.all([
     q("SELECT Signature FROM dbo.StudyPlans WHERE UserId = @u AND PlanDate = CAST(@today AS DATE)", todayParam),
@@ -256,7 +256,8 @@ export async function removeMistake(userId, question) {
 // ---------------------------------------------------------------- timed tests
 
 const answerRowsFrom = (session) => {
-  const indexes = new Set([...Object.keys(session.answers || {}), ...(session.marked || []), ...Object.entries(session.spent || {}).filter(([, ms]) => ms > 0).map(([i]) => i)].map(Number));
+  const spent = Object.entries(session.spent || {}) as [string, number][];
+  const indexes = new Set([...Object.keys(session.answers || {}), ...(session.marked || []), ...spent.filter(([, ms]) => ms > 0).map(([i]) => i)].map(Number));
   return [...indexes].filter(Number.isInteger).map((i) => ({
     i, sel: Number.isInteger(session.answers?.[i]) ? session.answers[i] : null, marked: (session.marked || []).includes(i) ? 1 : 0, ms: Math.max(0, Math.round(session.spent?.[i] || 0)),
   }));
@@ -372,7 +373,7 @@ export async function createMentorRequest(userId, context) {
 export async function importLegacy(userId, legacy) {
   const summary = { mistakes: 0, answers: 0, days: 0, tests: 0 };
   const pool = await getDb();
-  const one = async (query, params = {}) => {
+  const one = async (query, params: Record<string, [any, any]> = {}) => {
     const request = pool.request().input("u", sql.Int, userId);
     for (const [name, [type, value]] of Object.entries(params)) request.input(name, type, value);
     return (await request.query(query)).recordset;

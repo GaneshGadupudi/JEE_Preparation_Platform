@@ -9,7 +9,45 @@ const QUESTION_COLUMNS = `q.Id, q.TopicId, q.Exam, q.[Year] AS Year, q.Shift, q.
 const QUESTION_JOINS = `FROM dbo.PyqQuestions q
   LEFT JOIN dbo.PyqTopics t ON t.Id = q.TopicId LEFT JOIN dbo.PyqChapters c ON c.Id = t.ChapterId LEFT JOIN dbo.PyqSubjects s ON s.Id = c.SubjectId`;
 
-export function toQuestion(row, options = [], { includeAnswer = true } = {}) {
+export type PyqQuestion = {
+  id: number;
+  exam: string;
+  year: number;
+  shift: string | null;
+  sourceQuestionId: string | null;
+  type: string;
+  text: string;
+  imageUrl: string | null;
+  options: string[];
+  hint: string;
+  subject: string | null;
+  category: string | null;
+  chapter: string | null;
+  topic: string | null;
+  subjectSlug: string | null;
+  chapterSlug: string | null;
+  subjectId: number | null;
+  chapterId: number | null;
+  topicId: number | null;
+  correct?: number[];
+  numericAnswer?: number | null;
+  explanation?: string | null;
+  status?: string;
+};
+
+type QuestionFilters = {
+  status?: string;
+  topicId?: number;
+  subjectId?: number;
+  chapterId?: number;
+  exam?: string;
+  year?: number;
+  includeAnswer?: boolean;
+  page?: number;
+  pageSize?: number;
+};
+
+export function toQuestion(row, options = [], { includeAnswer = true } = {}): PyqQuestion {
   const sorted = options.filter((o) => Number(o.QuestionId) === Number(row.Id)).sort((a, b) => a.OptionIndex - b.OptionIndex);
   const num = (v) => (v === null || v === undefined ? null : Number(v)); // the SQL driver can return INT columns as strings
   const question = {
@@ -34,7 +72,7 @@ async function loadOptions(pool, ids) {
   return result.recordset;
 }
 
-export async function listQuestions({ status, topicId, subjectId, chapterId, exam, year, includeAnswer, page = 1, pageSize = 20 }) {
+export async function listQuestions({ status, topicId, subjectId, chapterId, exam, year, includeAnswer, page = 1, pageSize = 20 }: QuestionFilters) {
   const pool = await getDb();
   const request = pool.request();
   const where = [];
@@ -109,7 +147,7 @@ export async function listPublishedPracticeQuestions({ topicId, subjectId, chapt
   };
 }
 
-export async function getQuestion(id, { includeAnswer = true } = {}) {
+export async function getQuestion(id, { includeAnswer = true }: { includeAnswer?: boolean } = {}): Promise<PyqQuestion | null> {
   const pool = await getDb();
   const result = await pool.request().input("id", sql.Int, id).query(`SELECT ${QUESTION_COLUMNS} ${QUESTION_JOINS} WHERE q.Id = @id`);
   if (!result.recordset[0]) return null;
@@ -195,7 +233,11 @@ export async function getTaxonomy({ includeStats = true, includeWeightages = tru
     ORDER BY s.Id, c.CategorySort, c.SortOrder, c.Id, t.Id`),
     includeWeightages ? listChapterWeightages(pool) : Promise.resolve([]),
   ]);
-  const weightageByChapterId = new Map(chapterWeightages.map((weightage) => [weightage.chapterId, weightage]));
+  const weightageByChapterId = new Map<number, {
+    jeeMain: number | null;
+    jeeAdvanced: number | null;
+    eamcet: number | null;
+  }>(chapterWeightages.map((weightage) => [weightage.chapterId, weightage] as const));
   const subjects = [];
   const chapterDefinitions = new Map(CURRICULUM_CHAPTERS.map((chapter) => [
     `${chapter.subjectSlug}:${chapter.slug}`,
@@ -241,7 +283,7 @@ export async function getTaxonomy({ includeStats = true, includeWeightages = tru
 export async function getTopicContext(topicId) {
   const pool = await getDb();
   const result = await pool.request().input("topicId", sql.Int, topicId).query(`
-    SELECT t.Id AS TopicId, t.Name AS TopicName, c.Name AS ChapterName, s.Name AS SubjectName
+    SELECT t.Id AS TopicId, t.Name AS TopicName, c.Name AS ChapterName, s.Id AS SubjectId, s.Name AS SubjectName
     FROM dbo.PyqTopics t
     JOIN dbo.PyqChapters c ON c.Id = t.ChapterId
     JOIN dbo.PyqSubjects s ON s.Id = c.SubjectId
@@ -250,7 +292,7 @@ export async function getTopicContext(topicId) {
   const row = result.recordset[0];
   if (!row) return null;
   return {
-    subject: { name: row.SubjectName },
+    subject: { id: Number(row.SubjectId), name: row.SubjectName },
     chapter: { name: row.ChapterName },
     topic: { id: Number(row.TopicId), name: row.TopicName },
   };

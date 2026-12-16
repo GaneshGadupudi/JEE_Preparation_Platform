@@ -20,7 +20,7 @@ const pick = (from, to) => SUBJECTS.flatMap((subject) => subjectQuestions(subjec
 const dateKey = (date) => date.toLocaleDateString("en-CA");
 const dateLabel = (date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
 
-function makeContest(id, date, questions, extra = {}) {
+function makeContest(id, date, questions, extra: Record<string, any> = {}): Record<string, any> {
   return {
     id, title: `Saturday Challenge - ${dateLabel(date)}`, date, questions,
     minutes: questions.length * MINUTES_PER_QUESTION,

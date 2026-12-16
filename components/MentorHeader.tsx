@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { PenTool, LogOut, Sun, Moon, Award } from "lucide-react";
+import { PenTool, LogOut, Sun, Moon, Award, BookOpen } from "lucide-react";
 import { useTheme } from "@/components/ThemeToggle";
 
 export default function MentorHeader({ currentTab = "written", onSelectTab = null }) {
@@ -87,6 +87,16 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
               <PenTool size={14} className="sm:size-[15px]" />
               <span className="hidden sm:inline">Written Solutions</span>
               <span className="sm:hidden">Written</span>
+            </Link>
+            <Link
+              href="/mentor/questions"
+              onClick={(e) => handleNavClick("questions", e)}
+              className={navItemClass("questions")}
+              title="Question Bank"
+            >
+              <BookOpen size={14} className="sm:size-[15px]" />
+              <span className="hidden sm:inline">Question Bank</span>
+              <span className="sm:hidden">Questions</span>
             </Link>
           </nav>
         </div>

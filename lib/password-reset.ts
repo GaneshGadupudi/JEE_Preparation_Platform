@@ -99,7 +99,7 @@ export async function checkResetToken(token) {
   const pool = await getDb();
   const row = (await pool.request().input("h", sql.VarBinary(32), hashOf(token))
     .query(`
-      SELECT TOP (1) t.Id, u.Name, u.Email, u.Role
+      SELECT TOP (1) t.Id, u.Name, u.Email, u.Role, u.MustChangePassword
       FROM dbo.PasswordResetTokens t
       JOIN dbo.Users u ON u.Id = t.UserId
       WHERE t.TokenHash = @h AND t.UsedAt IS NULL AND t.ExpiresAt > SYSUTCDATETIME()
@@ -111,6 +111,7 @@ export async function checkResetToken(token) {
     name: row.Name,
     email: row.Email,
     role: row.Role,
+    mustChangePassword: Boolean(row.MustChangePassword),
   };
 }
 
@@ -132,7 +133,8 @@ export async function resetPassword(token, password) {
       `)).recordset[0];
 
     if (!row) throw new HttpError(400, "This reset link is invalid or has expired. Please request a new one.");
-    await new sql.Request(tx).input("u", sql.Int, row.UserId).input("p", sql.NVarChar(255), passwordHash).query("UPDATE dbo.Users SET PasswordHash = @p WHERE Id = @u");
+    await new sql.Request(tx).input("u", sql.Int, row.UserId).input("p", sql.NVarChar(255), passwordHash)
+      .query("UPDATE dbo.Users SET PasswordHash = @p, MustChangePassword = 0 WHERE Id = @u");
     await new sql.Request(tx).input("u", sql.Int, row.UserId).query("UPDATE dbo.PasswordResetTokens SET UsedAt = SYSUTCDATETIME() WHERE UserId = @u AND UsedAt IS NULL");
     await tx.commit();
     return { userId: row.UserId, name: row.Name, email: row.Email, role: row.Role };

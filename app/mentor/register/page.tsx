@@ -20,18 +20,7 @@ import {
 import MentorHeader from "@/components/MentorHeader";
 import SiteFooter from "@/components/SiteFooter";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
-
-const SUBJECT_OPTIONS = [
-  "Physics - Mechanics",
-  "Physics - Electromagnetism & Optics",
-  "Physics - Modern Physics & Thermodynamics",
-  "Chemistry - Physical Chemistry",
-  "Chemistry - Organic Chemistry",
-  "Chemistry - Inorganic Chemistry",
-  "Mathematics - Calculus",
-  "Mathematics - Algebra & Coordinate Geometry",
-  "Mathematics - Vectors, 3D & Probability",
-];
+import { MENTOR_SUBJECTS } from "@/lib/mentor-subject.mjs";
 
 const QUALIFICATIONS = [
   "B.Tech / B.E. (IIT/NIT/BITS)",
@@ -50,8 +39,7 @@ export default function MentorRegisterPage() {
   const [institute, setInstitute] = useState("");
   const [currentProfession, setCurrentProfession] = useState("");
   const [experienceYears, setExperienceYears] = useState("2");
-  const [selectedSubjects, setSelectedSubjects] = useState(["Physics - Mechanics"]);
-  const [customSubject, setCustomSubject] = useState("");
+  const [subject, setSubject] = useState(MENTOR_SUBJECTS[0]);
   const [bio, setBio] = useState("");
   const [teachingExperience, setTeachingExperience] = useState("");
   const [linkedInUrl, setLinkedInUrl] = useState("");
@@ -61,22 +49,6 @@ export default function MentorRegisterPage() {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [submittedApp, setSubmittedApp] = useState(null);
-
-  const toggleSubject = (subj) => {
-    if (selectedSubjects.includes(subj)) {
-      if (selectedSubjects.length === 1) return; // Keep at least one
-      setSelectedSubjects(selectedSubjects.filter((s) => s !== subj));
-    } else {
-      setSelectedSubjects([...selectedSubjects, subj]);
-    }
-  };
-
-  const addCustomSubject = () => {
-    if (customSubject.trim() && !selectedSubjects.includes(customSubject.trim())) {
-      setSelectedSubjects([...selectedSubjects, customSubject.trim()]);
-      setCustomSubject("");
-    }
-  };
 
   const handleFileChange = (e) => {
     setFormError("");
@@ -116,8 +88,8 @@ export default function MentorRegisterPage() {
     if (!currentProfession.trim()) {
       return setFormError("Please enter your Current Profession or Designation.");
     }
-    if (selectedSubjects.length === 0) {
-      return setFormError("Please choose at least one Area of Expertise.");
+    if (!MENTOR_SUBJECTS.includes(subject)) {
+      return setFormError("Please choose Mathematics, Physics, or Chemistry.");
     }
     // Short Professional Bio and Teaching/Mentoring Experience are optional
     if (!resumeFile) {
@@ -135,7 +107,7 @@ export default function MentorRegisterPage() {
       formData.append("institute", institute.trim());
       formData.append("currentProfession", currentProfession.trim());
       formData.append("experienceYears", experienceYears);
-      formData.append("subjects", selectedSubjects.join(", "));
+      formData.append("subjects", subject);
       if (bio.trim()) formData.append("bio", bio.trim());
       if (teachingExperience.trim()) formData.append("teachingExperience", teachingExperience.trim());
       if (linkedInUrl.trim()) formData.append("linkedInUrl", linkedInUrl.trim());
@@ -419,16 +391,16 @@ export default function MentorRegisterPage() {
                 {/* Subject Selection */}
                 <div className="mb-6">
                   <label className="block text-xs font-bold text-[#46516b] mb-2">
-                    Areas of Expertise or Subjects You Can Teach <span className="text-red-500">*</span>
+                    Subject You Can Teach <span className="text-red-500">*</span>
                   </label>
                   <div className="flex flex-wrap gap-2 mb-3">
-                    {SUBJECT_OPTIONS.map((subj) => {
-                      const selected = selectedSubjects.includes(subj);
+                    {MENTOR_SUBJECTS.map((subj) => {
+                      const selected = subject === subj;
                       return (
                         <button
                           key={subj}
                           type="button"
-                          onClick={() => toggleSubject(subj)}
+                          onClick={() => setSubject(subj)}
                           className={`rounded-xl px-3 py-1.5 text-xs font-bold transition flex items-center gap-1.5 ${
                             selected
                               ? "bg-[#7564ed] text-white shadow-xs"
@@ -440,24 +412,6 @@ export default function MentorRegisterPage() {
                         </button>
                       );
                     })}
-                  </div>
-
-                  {/* Custom subject adder */}
-                  <div className="flex gap-2 max-w-md">
-                    <input
-                      type="text"
-                      placeholder="Add other specialization (e.g. Rotational Motion)..."
-                      value={customSubject}
-                      onChange={(e) => setCustomSubject(e.target.value)}
-                      className="rounded-xl border border-[#dfe5ef] bg-[#fafbfe] px-3 py-1.5 text-xs outline-none focus:border-[#7564ed] w-full"
-                    />
-                    <button
-                      type="button"
-                      onClick={addCustomSubject}
-                      className="rounded-xl border border-[#dfe5ef] bg-white px-3 py-1.5 text-xs font-bold text-[#46516c] hover:bg-[#f7f8fc] shrink-0"
-                    >
-                      + Add
-                    </button>
                   </div>
                 </div>
 

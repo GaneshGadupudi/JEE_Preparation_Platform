@@ -29,7 +29,7 @@ function verify(token) {
 
 export async function findUserByEmail(email) {
   const pool = await getDb();
-  const result = await pool.request().input("email", sql.NVarChar(320), email.toLowerCase()).query("SELECT TOP (1) Id, Name, Email, PasswordHash, Role FROM dbo.Users WHERE Email = @email");
+  const result = await pool.request().input("email", sql.NVarChar(320), email.toLowerCase()).query("SELECT TOP (1) Id, Name, Email, PasswordHash, Role, MustChangePassword FROM dbo.Users WHERE Email = @email");
   return result.recordset[0] || null;
 }
 
@@ -50,7 +50,13 @@ export async function registerUser({ name, email, password, role = "student" }) 
 export async function authenticateUser(email, password) {
   const user = await findUserByEmail(email.trim().toLowerCase());
   if (!user || !(await bcrypt.compare(password, user.PasswordHash))) return null;
-  return { id: user.Id, name: user.Name, email: user.Email, role: user.Role };
+  return {
+    id: user.Id,
+    name: user.Name,
+    email: user.Email,
+    role: user.Role,
+    mustChangePassword: Boolean(user.MustChangePassword),
+  };
 }
 
 export async function createSession(user) {

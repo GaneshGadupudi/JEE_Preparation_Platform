@@ -9,6 +9,7 @@ export default function ResetPasswordPage() {
   const [link, setLink] = useState("checking"); // checking | valid | invalid
   const [userRole, setUserRole] = useState("");
   const [userName, setUserName] = useState("");
+  const [mustChangePassword, setMustChangePassword] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState("");
@@ -26,6 +27,7 @@ export default function ResetPasswordPage() {
           setLink("valid");
           if (data.role) setUserRole(data.role);
           if (data.name) setUserName(data.name);
+          setMustChangePassword(Boolean(data.mustChangePassword));
         } else {
           setLink("invalid");
         }
@@ -60,8 +62,12 @@ export default function ResetPasswordPage() {
   }
 
   const isMentor = userRole === "mentor";
-  const title = isMentor ? "Activate Your Mentor Account" : "Set a new password";
-  const intro = isMentor
+  const title = mustChangePassword
+    ? "Change Your Temporary Password"
+    : isMentor ? "Activate Your Mentor Account" : "Set a new password";
+  const intro = mustChangePassword
+    ? "Choose a new password to replace your temporary password before opening the Mentor Desk."
+    : isMentor
     ? `Welcome ${userName || "Mentor"}! Choose a secure password to activate your mentor account and unlock the Mentor Desk.`
     : "Choose a new password for your account.";
 
@@ -76,9 +82,9 @@ export default function ResetPasswordPage() {
 
         {link === "invalid" && !done && (
           <div>
-            <p className="font-bold text-[#bd4a5a]">This activation link is invalid or has expired.</p>
+            <p className="font-bold text-[#bd4a5a]">This password link is invalid or has expired.</p>
             <p className="mt-2 text-sm text-[#73809b]">
-              Security links work once and expire for your protection. If you need a new link, you can request one via the login page.
+              Security links work once and expire for your protection. If this was a first-login prompt, sign in again with your temporary password. Otherwise, request a reset link from the login page or ask an admin to resend your activation email.
             </p>
             <Link
               href="/login"
@@ -95,10 +101,14 @@ export default function ResetPasswordPage() {
               ✓ Password Saved Successfully
             </div>
             <p className="font-bold text-[#18223c]">
-              {isMentor ? "Your Mentor account is now active!" : "Your password has been updated."}
+              {mustChangePassword
+                ? "Your temporary password has been replaced."
+                : isMentor ? "Your Mentor account is now active!" : "Your password has been updated."}
             </p>
             <p className="mt-2 text-sm text-[#73809b]">
-              {isMentor
+              {mustChangePassword
+                ? "Log in with your registered email address and new password."
+                : isMentor
                 ? "You can now log in to conduct 1-on-1 sessions and provide written solutions."
                 : "You can now log in to your account with your new password."}
             </p>
@@ -115,7 +125,9 @@ export default function ResetPasswordPage() {
           <form onSubmit={submit}>
             {isMentor && (
               <div className="mb-4 rounded-xl bg-[#f0edff] p-3 text-xs font-semibold text-[#6353c6]">
-                🎓 Verified Mentor Access: Create a password to begin accepting student doubts and written solutions.
+                🎓 Verified Mentor Access: {mustChangePassword
+                  ? "Set a new password to replace the temporary password before accessing mentor tools."
+                  : "Create a password to begin accepting student doubts and written solutions."}
               </div>
             )}
             <label className="block text-sm font-bold text-[#46516b]">
@@ -147,7 +159,9 @@ export default function ResetPasswordPage() {
               disabled={busy}
               className="mt-5 w-full rounded-xl bg-[#6366f1] px-4 py-3 font-bold text-white transition hover:bg-[#5254db] disabled:opacity-60"
             >
-              {busy ? "Saving password..." : isMentor ? "Activate Account & Save Password" : "Save password"}
+              {busy ? "Saving password..." : mustChangePassword
+                ? "Change temporary password"
+                : isMentor ? "Activate Account & Save Password" : "Save password"}
             </button>
             {message && (
               <p role="status" className="mt-3 text-sm text-[#bd5050]">

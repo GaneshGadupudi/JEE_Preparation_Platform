@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getAdmin } from "@/lib/admin";
 import { createGeneratedQuestions, getDailyPracticeQuestionTexts } from "@/lib/daily-practice-db";
 import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
 import { getTopicContext } from "@/lib/pyq-db";
@@ -13,11 +12,15 @@ import {
 const PROMPT_VERSION = "daily-practice-v1";
 const MAX_GENERATION_COUNT = 10;
 
-export async function POST(request) {
+export async function handleDailyPracticeGeneration(request, getActor, actorName) {
   const startedAt = Date.now();
-  let phase = "admin authorization";
+  let phase = `${actorName.toLowerCase()} authorization`;
   try {
-    if (!(await getAdmin())) return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+    const actor = await getActor();
+    if (!actor) return NextResponse.json({ error: `${actorName} access required.` }, { status: 403 });
+    if (actorName === "Mentor" && !actor.subjectId) {
+      return NextResponse.json({ error: "Your approved mentor profile must have exactly one supported subject assigned." }, { status: 403 });
+    }
     if (!hasGeminiApiKey()) {
       return NextResponse.json({ error: "AI generation is unavailable: GEMINI_API_KEY is not configured on the server." }, { status: 503 });
     }
@@ -46,6 +49,9 @@ export async function POST(request) {
     const topicContext = await getTopicContext(topicId);
     const topicLookupMs = Date.now() - topicLookupStartedAt;
     if (!topicContext) return NextResponse.json({ error: "The selected topic was not found." }, { status: 400 });
+    if (actor.subjectId && topicContext.subject.id !== actor.subjectId) {
+      return NextResponse.json({ error: "You can only generate questions for your assigned subject." }, { status: 403 });
+    }
     phase = "existing question lookup";
     const existingQuestions = await getDailyPracticeQuestionTexts(topicId);
 

@@ -1,5 +1,5 @@
 // Thin fetch wrapper for saving student data. Failures are logged, never thrown, so a network blip can't break the page.
-export function api(method, url, body) {
+export function api(method, url, body?: unknown) {
   return fetch(url, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
