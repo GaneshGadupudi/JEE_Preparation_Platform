@@ -90,10 +90,9 @@ async function completeDailyTutorUse(userId, claimToken) {
     .input("claimToken", sql.UniqueIdentifier, claimToken)
     .query(`
       UPDATE dbo.AiTutorUsage
-      SET CompletedAt = SYSUTCDATETIME()
+      SET CompletedAt = COALESCE(CompletedAt, SYSUTCDATETIME())
       WHERE UserId = @userId
         AND ClaimToken = @claimToken
-        AND CompletedAt IS NULL;
     `);
   if (!result.rowsAffected[0]) {
     throw new HttpError(409, "Your AI Tutor session could not be completed. Please try again.");
@@ -196,6 +195,15 @@ function toGeminiError(error) {
 export const GET = userRoute(async ({ userId }) => getDailyTutorStatus(userId));
 
 export const POST = userRoute(async ({ userId, body }) => {
+  if (body.action === "complete") {
+    const claimToken = String(body.claimToken || "");
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(claimToken)) {
+      throw new HttpError(400, "The AI Tutor session confirmation is invalid.");
+    }
+    await completeDailyTutorUse(userId, claimToken);
+    return { completed: true };
+  }
+
   if (!hasGeminiApiKey()) {
     throw new HttpError(503, "The AI Tutor is not set up yet: GEMINI_API_KEY is missing on the server.");
   }
@@ -234,8 +242,7 @@ export const POST = userRoute(async ({ userId, body }) => {
     });
     const reply = response.text?.trim();
     if (!reply) throw new HttpError(502, "The AI Tutor did not return an answer. Try rephrasing your question.");
-    await completeDailyTutorUse(userId, claimToken);
-    return { reply };
+    return { reply, claimToken };
   } catch (error) {
     await releaseDailyTutorUse(userId, claimToken).catch((releaseError) => {
       console.error("Unable to release failed AI Tutor usage claim:", releaseError);

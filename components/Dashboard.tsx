@@ -980,7 +980,7 @@ function DashboardApp() {
         </Card>
         <Card className="h-fit bg-gradient-to-b from-[#f4f1ff] to-white">
           <AiTutor
-            key={currentQuestion.text}
+            key={`${currentQuestion.source}:${currentQuestion.id}`}
             answered={practiceResult !== null}
             context={{
               subject: currentQuestion.subject,

@@ -92,11 +92,11 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
               href="/mentor/questions"
               onClick={(e) => handleNavClick("questions", e)}
               className={navItemClass("questions")}
-              title="Question Bank"
+              title="Generate Questions"
             >
               <BookOpen size={14} className="sm:size-[15px]" />
-              <span className="hidden sm:inline">Question Bank</span>
-              <span className="sm:hidden">Questions</span>
+              <span className="hidden sm:inline">Generate Questions</span>
+              <span className="sm:hidden">Generate</span>
             </Link>
           </nav>
         </div>

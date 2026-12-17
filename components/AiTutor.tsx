@@ -94,22 +94,29 @@ function Reply({ text }: { text: string }) {
 
 export default function AiTutor({ context, answered, children }: AiTutorProps) {
   const [messages, setMessages] = useState<TutorMessage[]>([]);
+  const [shownHint, setShownHint] = useState("");
+  const [hintRequested, setHintRequested] = useState(false);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
   const [usageLoading, setUsageLoading] = useState(true);
   const [usedToday, setUsedToday] = useState(false);
   const [sessionInProgress, setSessionInProgress] = useState(false);
   const [usageError, setUsageError] = useState("");
+  const [pendingClaimToken, setPendingClaimToken] = useState<string | null>(null);
+  const [usageSaving, setUsageSaving] = useState(false);
+  const [usageSaveError, setUsageSaveError] = useState("");
+  const [usageSaveAttempt, setUsageSaveAttempt] = useState(0);
   const [error, setError] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState("");
   const [lastImage, setLastImage] = useState<ImageAttachment | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const previewUrls = useRef(new Set<string>());
+  const hintRequestedRef = useRef(false);
   const endRef = useRef<HTMLDivElement | null>(null);
   const hasQuestionContext = Boolean(context?.text);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [messages, loading]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [messages, loading, shownHint]);
   useEffect(() => () => {
     for (const url of previewUrls.current) URL.revokeObjectURL(url);
   }, []);
@@ -140,22 +147,55 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
     return () => window.removeEventListener("ai-tutor-used", handleTutorUsed);
   }, []);
 
+  // Confirm usage after the generated answer has been committed to the UI.
+  useEffect(() => {
+    if (!pendingClaimToken) return undefined;
+    let active = true;
+    setUsageSaving(true);
+    setUsageSaveError("");
+
+    const completeSession = async () => {
+      try {
+        const response = await fetch("/api/tutor", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "complete", claimToken: pendingClaimToken }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Unable to save today's AI Tutor session.");
+        if (!active) return;
+        setUsedToday(true);
+        setSessionInProgress(false);
+        setPendingClaimToken(null);
+        setUsageSaving(false);
+        window.dispatchEvent(new Event("ai-tutor-used"));
+      } catch (error) {
+        if (!active) return;
+        setUsageSaving(false);
+        setUsageSaveError(error instanceof Error ? error.message : "Unable to save today's AI Tutor session.");
+      }
+    };
+
+    completeSession();
+    return () => { active = false; };
+  }, [pendingClaimToken, usageSaveAttempt]);
+
   const showHint = () => {
+    if (hintRequestedRef.current) return;
+    hintRequestedRef.current = true;
+    setHintRequested(true);
     const hint = typeof context?.hint === "string" ? context.hint.trim() : "";
     if (!hint) {
-      ask("Give me a hint for this question without revealing the answer.");
+      setError("A saved hint is not available for this question.");
       return;
     }
     setError("");
-    setMessages((current) => [...current,
-      { role: "user", text: "Get a hint for this question." },
-      { role: "model", text: hint },
-    ]);
+    setShownHint(hint);
   };
 
   const ask = async (raw?: string) => {
     const question = String(raw ?? draft).trim();
-    if ((!question && !imageFile) || loading) return;
+    if ((!question && !imageFile) || loading || usageSaving || pendingClaimToken) return;
     setError("");
     setLoading(true);
     try {
@@ -182,6 +222,10 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         }
         setError(response.status === 401 ? "Your session has expired. Please log in again." : data.error || "The AI Tutor could not answer right now.");
       } else {
+        if (typeof data.reply !== "string" || !data.reply.trim() || typeof data.claimToken !== "string") {
+          setError("The AI Tutor response could not be displayed or confirmed. Please try again.");
+          return;
+        }
         const userMessage: TutorMessage = {
           role: "user",
           text: question || "Please help me understand this question photo.",
@@ -193,9 +237,8 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         setDraft("");
         setImageFile(null);
         setImagePreview("");
-        setUsedToday(true);
         setSessionInProgress(false);
-        window.dispatchEvent(new Event("ai-tutor-used"));
+        setPendingClaimToken(data.claimToken);
       }
     } catch {
       setError("Unable to read the photo or reach the AI Tutor. Check your connection and try again.");
@@ -206,7 +249,6 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
 
   const suggestions = hasQuestionContext
     ? [
-      ["Get a hint", "Give me a hint for this question without revealing the answer."],
       ["Explain the concept", "Explain the main concept behind this question in simple terms."],
       ...(answered ? [["Explain the solution", "Explain the full solution to this question step by step."]] : []),
     ]
@@ -262,19 +304,30 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
       <p className="text-sm font-extrabold text-[#3f356e]">{usedToday ? "Your free AI Tutor session for today is complete." : "Your AI Tutor session is already in progress."}</p>
       <p className="mt-1 text-xs leading-5 text-[#68738b]">{usedToday ? "You have already used your free AI Tutor session for today. Please come back tomorrow!" : "Finish the session in your other tab before starting another one."}</p>
     </div>}
+    {pendingClaimToken && <div role={usageSaveError ? "alert" : "status"} className="mt-4 rounded-xl border border-[#e6e1f7] bg-[#f8f7ff] p-3 text-xs">
+      <p className="font-bold text-[#5e4bc1]">{usageSaveError ? "Your answer is displayed, but the daily session could not be confirmed." : "Your answer is ready. Saving today's session…"}</p>
+      {usageSaveError && <>
+        <p className="mt-1 leading-5 text-[#68738b]">{usageSaveError}</p>
+        <button type="button" onClick={() => setUsageSaveAttempt((attempt) => attempt + 1)} className="mt-2 font-extrabold text-[#5e4bc1] hover:underline">Retry confirmation</button>
+      </>}
+    </div>}
 
-    {!usedToday && !sessionInProgress && !usageLoading && !usageError && messages.length > 0 && <div className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1" aria-live="polite">
+    {(messages.length > 0 || shownHint) && <div className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1" aria-live="polite">
       {messages.map((message, index) => message.role === "user"
         ? <div key={index} className="ml-6 rounded-2xl rounded-br-md bg-[#7564ed] px-3 py-2 text-sm leading-6 text-white [overflow-wrap:anywhere]">
           <QuestionRichText>{message.text}</QuestionRichText>
           {message.imagePreview && <img src={message.imagePreview} alt="Question photo you shared" className="mt-2 max-h-48 rounded-lg bg-white object-contain" />}
         </div>
         : <div key={index} className="mr-2 rounded-2xl rounded-bl-md border border-[#e6e1f7] bg-white px-3 py-2.5"><Reply text={message.text} /></div>)}
+      {shownHint && <div role="note" aria-label="Saved question hint" className="mr-2 rounded-2xl rounded-bl-md border border-[#e6e1f7] bg-white px-3 py-2.5">
+        <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wide text-[#7564ed]">Hint</p>
+        <Reply text={shownHint} />
+      </div>}
       {loading && <div className="mr-2 rounded-2xl rounded-bl-md border border-[#e6e1f7] bg-white px-3 py-2.5 text-sm text-[#8994aa]" role="status">Tutor is thinking…</div>}
       <div ref={endRef} />
     </div>}
 
-    {!usedToday && !sessionInProgress && !usageLoading && !usageError && <form onSubmit={(event) => { event.preventDefault(); ask(); }} className="mt-4">
+    {!usedToday && !sessionInProgress && !pendingClaimToken && !usageLoading && !usageError && <form onSubmit={(event) => { event.preventDefault(); ask(); }} className="mt-4">
       {!hasQuestionContext && <>
         <input
           ref={imageInputRef}
@@ -303,7 +356,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         </div>}
         <button
           type="button"
-          disabled={loading}
+          disabled={loading || usageSaving}
           onClick={() => imageInputRef.current?.click()}
           className="mb-2 inline-flex flex-wrap items-center gap-2 rounded-lg border border-[#e6e1f7] bg-white px-3 py-2 text-left text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"
         >
@@ -321,14 +374,19 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         aria-label="Ask the AI tutor"
         className="h-24 w-full resize-y rounded-xl border border-[#ddd8f6] bg-white p-3 text-sm outline-none disabled:opacity-60"
       />
-      <button type="submit" disabled={loading || (!draft.trim() && !imageFile)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#f0edff] px-4 py-2.5 text-sm font-bold text-[#5e4bc1] transition hover:bg-[#e5e0ff] disabled:cursor-not-allowed disabled:opacity-50">
+      <button type="submit" disabled={loading || usageSaving || (!draft.trim() && !imageFile)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#f0edff] px-4 py-2.5 text-sm font-bold text-[#5e4bc1] transition hover:bg-[#e5e0ff] disabled:cursor-not-allowed disabled:opacity-50">
         {loading ? <>Thinking…</> : <><Send size={16} /> Ask tutor</>}
       </button>
     </form>}
 
-    {!usedToday && !sessionInProgress && !usageLoading && !usageError && <div className="mt-3 flex flex-wrap gap-2">
-      {suggestions.map(([label, prompt]) => <button key={label} type="button" disabled={loading} onClick={label === "Get a hint" ? showHint : () => ask(prompt)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
-      {messages.length > 0 && <button type="button" disabled={loading} onClick={clearChat} className="px-2 py-1.5 text-xs font-bold text-[#8994aa] hover:text-[#5e4bc1] disabled:opacity-50">Clear chat</button>}
+    {hasQuestionContext && <div className="mt-3 flex flex-wrap gap-2">
+      {!hintRequested && <button type="button" onClick={showHint} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff]">
+        <BrainCircuit size={13} />Get a hint
+      </button>}
+      {!usedToday && !sessionInProgress && !pendingClaimToken && !usageLoading && !usageError && <>
+        {suggestions.map(([label, prompt]) => <button key={label} type="button" disabled={loading || usageSaving} onClick={() => ask(prompt)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
+        {messages.length > 0 && <button type="button" disabled={loading || usageSaving} onClick={clearChat} className="px-2 py-1.5 text-xs font-bold text-[#8994aa] hover:text-[#5e4bc1] disabled:opacity-50">Clear chat</button>}
+      </>}
     </div>}
 
     {error && <p role="alert" className="mt-3 rounded-lg bg-[#fff1f1] p-2.5 text-xs font-bold leading-5 text-[#a34e5c]">{error}</p>}

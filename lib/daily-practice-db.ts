@@ -75,10 +75,20 @@ async function loadOptions(pool, ids) {
   return result.recordset;
 }
 
-export async function listDailyPracticeQuestions({ status, topicId, subjectId, page = 1, pageSize = 50 }: {
+function getIndiaPracticeDate() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+export async function listDailyPracticeQuestions({ status, topicId, subjectId, chapterId, page = 1, pageSize = 50 }: {
   status?: string;
   topicId?: number;
   subjectId?: number;
+  chapterId?: number;
   page?: number;
   pageSize?: number;
 } = {}) {
@@ -96,6 +106,10 @@ export async function listDailyPracticeQuestions({ status, topicId, subjectId, p
   if (subjectId) {
     request.input("subjectId", sql.Int, subjectId);
     filters.push("s.Id = @subjectId");
+  }
+  if (chapterId) {
+    request.input("chapterId", sql.Int, chapterId);
+    filters.push("c.Id = @chapterId");
   }
   const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
   const selectWithTotal = QUESTION_SELECT.replace(
@@ -129,6 +143,91 @@ export async function getDailyPracticeQuestion(id, {
   if (!result.recordset[0]) return null;
   const options = await loadOptions(pool, [id]);
   return mapQuestion(result.recordset[0], options);
+}
+
+export async function deletePublishedDailyPracticeQuestions(ids: number[]) {
+  const pool = await getDb();
+  const transaction = new sql.Transaction(pool);
+  let transactionStarted = false;
+  try {
+    await transaction.begin(sql.ISOLATION_LEVEL.REPEATABLE_READ);
+    transactionStarted = true;
+
+    const practiceDate = getIndiaPracticeDate();
+    const snapshotResult = await new sql.Request(transaction)
+      .input("practiceDate", sql.Date, practiceDate)
+      .query(`SELECT QuestionsJson
+        FROM dbo.DailyPracticeQuestionSetSnapshots WITH (UPDLOCK, HOLDLOCK)
+        WHERE PracticeDate=@practiceDate`);
+    const snapshotRow = snapshotResult.recordset[0];
+
+    const idsJson = JSON.stringify(ids);
+    const questionsResult = await new sql.Request(transaction)
+      .input("ids", sql.NVarChar(sql.MAX), idsJson)
+      .query(`SELECT Id, Status, SolutionImageFileName
+        FROM dbo.DailyPracticeQuestions WITH (UPDLOCK, HOLDLOCK)
+        WHERE Id IN (SELECT TRY_CONVERT(BIGINT, [value]) FROM OPENJSON(@ids))`);
+    const questionsById = new Map(questionsResult.recordset.map((row) => [Number(row.Id), row]));
+    const missingIds = ids.filter((id) => !questionsById.has(id));
+    const notPublishedIds = ids.filter((id) => questionsById.has(id) && questionsById.get(id).Status !== "Published");
+    if (missingIds.length || notPublishedIds.length) {
+      await transaction.rollback();
+      transactionStarted = false;
+      return { missingIds, notPublishedIds, solutionImageFileNames: [] };
+    }
+
+    await new sql.Request(transaction)
+      .input("ids", sql.NVarChar(sql.MAX), idsJson)
+      .query(`DELETE FROM dbo.DailyPracticeAttempts
+        WHERE QuestionId IN (SELECT TRY_CONVERT(BIGINT, [value]) FROM OPENJSON(@ids))`);
+    const deleteResult = await new sql.Request(transaction)
+      .input("ids", sql.NVarChar(sql.MAX), idsJson)
+      .query(`DELETE FROM dbo.DailyPracticeQuestions
+        WHERE Status='Published'
+          AND Id IN (SELECT TRY_CONVERT(BIGINT, [value]) FROM OPENJSON(@ids))`);
+    if (deleteResult.rowsAffected[0] !== ids.length) {
+      throw new Error("One or more published questions could not be deleted.");
+    }
+
+    if (snapshotRow) {
+      const snapshot = JSON.parse(snapshotRow.QuestionsJson);
+      if (!Array.isArray(snapshot.questions)) {
+        throw new Error("The current Daily Practice snapshot has an invalid question list.");
+      }
+      const deletedIds = new Set(ids);
+      const originalQuestionCount = snapshot.questions.length;
+      snapshot.questions = snapshot.questions.filter((question) =>
+        question.source !== "daily" || !deletedIds.has(Number(question.id)));
+      if (snapshot.questions.length !== originalQuestionCount) {
+        if (Array.isArray(snapshot.availability)) {
+          snapshot.availability = snapshot.availability.map((entry) => ({
+            ...entry,
+            count: snapshot.questions.filter((question) => question.subject === entry.subject).length,
+          }));
+          snapshot.complete = snapshot.availability.every((entry) => entry.count === entry.required);
+        }
+        await new sql.Request(transaction)
+          .input("practiceDate", sql.Date, practiceDate)
+          .input("questionsJson", sql.NVarChar(sql.MAX), JSON.stringify(snapshot))
+          .query(`UPDATE dbo.DailyPracticeQuestionSetSnapshots
+            SET QuestionsJson=@questionsJson
+            WHERE PracticeDate=@practiceDate`);
+      }
+    }
+
+    await transaction.commit();
+    transactionStarted = false;
+    return {
+      missingIds: [],
+      notPublishedIds: [],
+      solutionImageFileNames: questionsResult.recordset
+        .map((row) => row.SolutionImageFileName)
+        .filter(Boolean),
+    };
+  } catch (error) {
+    if (transactionStarted) await rollbackAfterFailure(transaction, error, "deletePublishedDailyPracticeQuestions");
+    throw error;
+  }
 }
 
 export async function getDailyPracticeQuestionTexts(topicId) {
@@ -394,12 +493,7 @@ export async function publishAllApprovedDailyPracticeQuestions(adminId, subjectI
 
 export async function listPublishedDailyPracticeQuestions(limit = 9) {
   const pool = await getDb();
-  const practiceDate = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const practiceDate = getIndiaPracticeDate();
   const transaction = new sql.Transaction(pool);
   let transactionStarted = false;
   try {

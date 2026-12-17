@@ -30,6 +30,8 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
   const [status, setStatus] = useState("PendingReview");
   const [data, setData] = useState({ questions: [], counts: {} as Record<string, number>, taxonomy: [], subtopics: [], total: 0, subject: "" });
   const [page, setPage] = useState(1);
+  const [publishedChapterId, setPublishedChapterId] = useState("");
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<number[]>([]);
   const [editing, setEditing] = useState(null);
   const editorRef = useRef(null);
   const [topicId, setTopicId] = useState("");
@@ -48,7 +50,9 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 60000);
     try {
-      const response = await fetch(`${apiBase}?status=${nextStatus}&page=${nextPage}`, { signal: controller.signal });
+      const params = new URLSearchParams({ status: nextStatus, page: String(nextPage) });
+      if (nextStatus === "Published" && !isMentor && publishedChapterId) params.set("chapterId", publishedChapterId);
+      const response = await fetch(`${apiBase}?${params}`, { signal: controller.signal });
       if (response.status === 401 || response.status === 403) {
         setAccess("denied");
         return;
@@ -73,7 +77,7 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
     } finally {
       clearTimeout(timeoutId);
     }
-  }, [apiBase, page]);
+  }, [apiBase, isMentor, page, publishedChapterId]);
 
   useEffect(() => { load(status); }, [load, status, page]);
   useEffect(() => {
@@ -88,6 +92,10 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
       chapter: chapter.name,
       label: `${subject.name} › ${chapter.category} › ${chapter.name} › ${topic.name}`,
     })))), [data.taxonomy]);
+  const chapters = useMemo(() => data.taxonomy.flatMap((subject) => subject.chapters.map((chapter) => ({
+    id: chapter.id,
+    label: `${subject.name} › ${chapter.category ? `${chapter.category} › ` : ""}${chapter.name}`,
+  }))), [data.taxonomy]);
 
   async function runAction(url, method, body, successText) {
     setBusy(true);
@@ -163,6 +171,44 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
       }
     } catch {
       setMessage({ error: true, text: "Request failed. Please try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSelectedQuestions() {
+    const ids = selectedQuestionIds;
+    if (!ids.length || isMentor) return;
+    const questionLabel = ids.length === 1 ? "this question" : `these ${ids.length} questions`;
+    if (!window.confirm(`Permanently delete ${questionLabel}? Associated student attempt records will also be deleted. This cannot be undone.`)) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      const response = await fetch(apiBase, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setMessage(failureMessage(result, "Unable to delete published questions."));
+        return;
+      }
+      if (!Number.isSafeInteger(result?.deletedCount) || result.deletedCount !== ids.length) {
+        await load(status);
+        setMessage({ error: true, text: "The delete service returned an unexpected confirmation. Refresh the published list to verify the result." });
+        return;
+      }
+      setSelectedQuestionIds([]);
+      const remainingTotal = Math.max(0, data.total - result.deletedCount);
+      const lastPage = Math.max(1, Math.ceil(remainingTotal / 50));
+      const nextPage = Math.min(page, lastPage);
+      if (nextPage !== page) setPage(nextPage);
+      else await load(status, nextPage);
+      setMessage({ text: `${result.deletedCount} published question${result.deletedCount === 1 ? "" : "s"} deleted.` });
+    } catch {
+      await load(status);
+      setMessage({ error: true, text: "Could not confirm whether question deletion completed. Refresh the published list before retrying." });
     } finally {
       setBusy(false);
     }
@@ -304,8 +350,31 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
           </div>}
 
           <div className="flex flex-wrap gap-2">
-            {STATUSES.map((item) => <button key={item} onClick={() => { setEditing(null); setPage(1); setStatus(item); }} className={`${button} ${status === item ? "bg-[#18223c] text-white" : "border border-[#dfe5ef] bg-white text-[#46516b]"}`}>{STATUS_LABELS[item]} ({data.counts[item] || 0})</button>)}
+            {STATUSES.map((item) => <button key={item} onClick={() => { setEditing(null); setSelectedQuestionIds([]); setPage(1); setStatus(item); }} className={`${button} ${status === item ? "bg-[#18223c] text-white" : "border border-[#dfe5ef] bg-white text-[#46516b]"}`}>{STATUS_LABELS[item]} ({data.counts[item] || 0})</button>)}
           </div>
+          {!isMentor && status === "Published" && (
+            <section className="flex flex-wrap items-end gap-3 rounded-xl border border-[#e4e8f1] bg-white p-4">
+              <label className={`${label} min-w-[min(100%,20rem)] flex-1`}>Filter published questions by chapter
+                <ResponsiveSelect
+                  className={field}
+                  value={publishedChapterId}
+                  onChange={(value) => { setSelectedQuestionIds([]); setPage(1); setPublishedChapterId(value); }}
+                  ariaLabel="Filter published questions by chapter"
+                  options={[
+                    { value: "", label: "All chapters" },
+                    ...chapters.map((chapter) => ({ value: String(chapter.id), label: chapter.label })),
+                  ]}
+                />
+              </label>
+              <button
+                disabled={busy || !selectedQuestionIds.length}
+                className={`${button} bg-[#bd4a5a] text-white`}
+                onClick={deleteSelectedQuestions}
+              >
+                {busy ? "Working..." : `Delete selected (${selectedQuestionIds.length})`}
+              </button>
+            </section>
+          )}
           {status === "Approved" && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#c9e8dc] bg-[#f0faf5] p-4">
               <p className="text-sm text-[#46516b]">{data.counts.Approved || 0} approved question{data.counts.Approved === 1 ? "" : "s"} ready to publish.</p>
@@ -353,6 +422,18 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
                 <p className="text-xs text-[#73809b]">Generated by {question.aiModel || "AI"} · {question.status}</p>
                 {question.status === "Rejected" && question.rejectionReason && <p className="text-xs text-[#bd4a5a]">Reason: {question.rejectionReason}</p>}
                 <div className="flex flex-wrap gap-2">
+                  {!isMentor && question.status === "Published" && <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#dfe5ef] px-3 py-2 text-sm font-bold text-[#46516b]">
+                    <input
+                      type="checkbox"
+                      checked={selectedQuestionIds.includes(question.id)}
+                      disabled={busy}
+                      aria-label={`Select published question ${question.id} for deletion`}
+                      onChange={() => setSelectedQuestionIds((current) => current.includes(question.id)
+                        ? current.filter((id) => id !== question.id)
+                        : [...current, question.id])}
+                    />
+                    Select
+                  </label>}
                   <button
                     disabled={busy}
                     aria-pressed={editing?.id === question.id}
@@ -362,7 +443,7 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
                     {editing?.id === question.id ? "Editing…" : "Edit"}
                   </button>
                   {question.status === "PendingReview" && <>
-                    <button disabled={busy} className={`${button} bg-[#287e65] text-white`} onClick={() => runAction(`${apiBase}/${question.id}`, "POST", { action: "approve" }, isMentor ? "Verified. Publish it when ready." : "Approved. Publish it when ready.")}>{isMentor ? "Verify" : "Approve"}</button>
+                    <button disabled={busy} className={`${button} bg-[#287e65] text-white`} onClick={() => runAction(`${apiBase}/${question.id}`, "POST", { action: "approve" }, "Approved. Publish it when ready.")}>Approve</button>
                     <button disabled={busy} className={`${button} border border-[#dc8792] text-[#bd4a5a]`} onClick={() => {
                       const reason = window.prompt("Optional rejection reason:");
                       if (reason !== null) runAction(`${apiBase}/${question.id}`, "POST", { action: "reject", rejectionReason: reason }, "Question rejected.");
@@ -374,9 +455,9 @@ export default function DailyPracticeManager({ mode = "admin" }: { mode?: "admin
             {!data.questions.length && <p className="rounded-2xl border border-dashed border-[#dfe5ef] p-8 text-center text-sm text-[#73809b]">No {STATUS_LABELS[status].toLowerCase()} questions.</p>}
           </div>
           {data.total > 50 && <div className="flex items-center justify-between">
-            <button disabled={page <= 1} className={`${button} border border-[#dfe5ef] bg-white text-[#46516b]`} onClick={() => setPage((value) => value - 1)}>Previous</button>
+            <button disabled={page <= 1} className={`${button} border border-[#dfe5ef] bg-white text-[#46516b]`} onClick={() => { setSelectedQuestionIds([]); setPage((value) => value - 1); }}>Previous</button>
             <span className="text-xs text-[#73809b]">Page {page} of {Math.ceil(data.total / 50)}</span>
-            <button disabled={page >= Math.ceil(data.total / 50)} className={`${button} border border-[#dfe5ef] bg-white text-[#46516b]`} onClick={() => setPage((value) => value + 1)}>Next</button>
+            <button disabled={page >= Math.ceil(data.total / 50)} className={`${button} border border-[#dfe5ef] bg-white text-[#46516b]`} onClick={() => { setSelectedQuestionIds([]); setPage((value) => value + 1); }}>Next</button>
           </div>}
         </div>
       </main>
