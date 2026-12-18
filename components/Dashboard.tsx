@@ -162,6 +162,7 @@ function DashboardApp() {
   const [activeOverviewTask, setActiveOverviewTask] = useState(null);
   const [activeOverviewContent, setActiveOverviewContent] = useState(null);
   const [answers, setAnswers] = useState([]);
+  const [strengthAnswers, setStrengthAnswers] = useState([]);
   const answersRef = useRef(answers);
   answersRef.current = answers;
   const [doneLog, setDoneLog] = useState([]);
@@ -310,6 +311,7 @@ function DashboardApp() {
             setMissedTasks(state.missedTasks || []);
             setScores(state.scores);
             setAnswers(state.answers);
+            setStrengthAnswers(state.strengthAnswers || state.answers);
             setDoneLog(state.doneLog);
             setTimeLog(state.timeLog);
             setServerPlan(state.plan);
@@ -437,9 +439,19 @@ function DashboardApp() {
     api("PATCH", "/api/me/plan", { date: todayKey(), taskKey: id, completed: finishing });
     if (finishing) markDone(id); else setDoneLog(doneLog.filter((entry) => !(entry.d === dayKey() && entry.id === id)));
   };
-  const logAnswers = (list) => { setAnswers([...answers, ...list].slice(-3000)); api("POST", "/api/me/practice", { answers: list }); };
+  const logAnswers = (list) => {
+    setAnswers((current) => [...current, ...list]);
+    setStrengthAnswers((current) => [...current, ...list]);
+    api("POST", "/api/me/practice", { answers: list });
+  };
+  const logStrengthAttempt = (answer) => setStrengthAnswers((current) => [...current, answer]);
   const logTest = ({ questions: paper, answers: given, timeTaken, source }) => {
-    logAnswers(paper.flatMap((question, index) => given[index] === null ? [] : [{ d: dayKey(), src: source, s: question.subject, c: question.chapter, q: question.text, ok: given[index] === question.answer }]));
+    logAnswers(paper.flatMap((question, index) => {
+      const answer = given[index];
+      return answer === null || answer === undefined
+        ? []
+        : [{ d: dayKey(), src: source, s: question.subject, c: question.chapter, q: question.text, ok: answer === question.answer }];
+    }));
     setTimeLog([...timeLog, { d: dayKey(), m: Math.max(1, Math.round(timeTaken / 60000)) }]); // the server works out the same figure from the submitted attempt
   };
   const setMistakeReasonFor = (text, reason) => { setMistakes(mistakes.map((item) => item.text === text ? { ...item, reason } : item)); api("PATCH", "/api/me/mistakes", { text, reason }); };
@@ -563,7 +575,7 @@ function DashboardApp() {
 
   const mockPapers = getMockTests();
   const maxScore = mockPapers[0]?.questions.length * MARKS.correct || 60;
-  const strength = strengthMap({ answers, chapters: allChapters }) as {
+  const strength = strengthMap({ answers: strengthAnswers, chapters: allChapters }) as {
     subjects: Array<{ subject: string; correct: number; total: number }>;
     chapters: Array<{ subject: string; category?: string; chapter: string; id: string; correct: number; total: number; accuracy: number | null; strength: string }>;
   };
@@ -1181,7 +1193,18 @@ function DashboardApp() {
       {pyqSubject && !pyqData.error && !pyqData.loading && !filteredPyqs.length && <Card><p className="text-sm text-[#73809b]">No questions are available for this selection yet.</p></Card>}
       {!pyqData.loading && filteredPyqs.map((question, index) => (
         <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
-          <PyqQuestionCard question={question} index={(pyqPage - 1) * 20 + index} />
+          <PyqQuestionCard
+            question={question}
+            index={(pyqPage - 1) * 20 + index}
+            onAttempt={(attempt) => logStrengthAttempt({
+              d: dayKey(),
+              src: question.source,
+              s: question.subject,
+              c: question.chapter,
+              q: question.text,
+              ok: attempt.isCorrect,
+            })}
+          />
         </div>
       ))}
     </div>

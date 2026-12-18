@@ -28,7 +28,15 @@ type AttemptResult = {
 };
 
 // The correct answer is withheld until the student submits an answer.
-export default function PyqQuestionCard({ question, index }: { question: PyqQuestion; index: number }) {
+export default function PyqQuestionCard({
+  question,
+  index,
+  onAttempt,
+}: {
+  question: PyqQuestion;
+  index: number;
+  onAttempt?: (result: AttemptResult) => void;
+}) {
   const [draft, setDraft] = useState<string | number[]>(question.type === "NUMERIC" ? "" : []);
   const [result, setResult] = useState<AttemptResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,9 +56,13 @@ export default function PyqQuestionCard({ question, index }: { question: PyqQues
       });
       const data = await response.json();
       if (!response.ok) setError(data.error || "Unable to record your answer.");
-      else setResult(isDailyQuestion
-        ? { ...data, correct: [data.correctOption], numericAnswer: null, answer }
-        : { ...data, answer });
+      else {
+        const attemptResult = isDailyQuestion
+          ? { ...data, correct: [data.correctOption], numericAnswer: null, answer }
+          : { ...data, answer };
+        setResult(attemptResult);
+        onAttempt?.(attemptResult);
+      }
     } catch {
       setError("Unable to record your answer.");
     } finally {

@@ -80,25 +80,51 @@ export function summarize({ answers, done, timeLog, mockHistory = [], hoursPerDa
 
 // chapters: the full curriculum list, e.g. allChapters from lib/plan.js [{ id, subject, chapter }]
 export function strengthMap({ answers, chapters }) {
-  const byChapter: Record<string, { correct: number; total: number }> = {};
+  const byChapter = new Map<string, { correct: number; total: number }>();
+  const normalize = (value) => String(value || "").trim().toLowerCase();
   const chapterByKey = new Map<string, string>();
+  const unmapped = new Map<string, { subject: string; chapter: string }>();
   for (const chapter of chapters) {
-    chapterByKey.set(chapter.id, chapter.id);
-    for (const alias of chapter.aliases || []) chapterByKey.set(`${chapter.subject}:${alias}`, chapter.id);
+    chapterByKey.set(normalize(chapter.id), chapter.id);
+    for (const alias of chapter.aliases || []) {
+      chapterByKey.set(`${normalize(chapter.subject)}:${normalize(alias)}`, chapter.id);
+    }
   }
   for (const a of answers) {
-    const key = chapterByKey.get(`${a.s}:${a.c}`) || `${a.s}:${a.c}`;
-    const row = byChapter[key] || (byChapter[key] = { correct: 0, total: 0 });
+    const subject = String(a.s || "Other").trim() || "Other";
+    const chapter = String(a.c || "Uncategorized").trim() || "Uncategorized";
+    const mapped = chapterByKey.get(`${normalize(subject)}:${normalize(chapter)}`)
+      || chapterByKey.get(normalize(`${subject}:${chapter}`));
+    const key = mapped || JSON.stringify(["unmapped", subject, chapter]);
+    if (!mapped) unmapped.set(key, { subject, chapter });
+    const row = byChapter.get(key) || { correct: 0, total: 0 };
+    byChapter.set(key, row);
     row.total += 1;
     if (a.ok) row.correct += 1;
   }
 
   const chaptersOut = chapters.map((c) => {
-    const row = byChapter[c.id] || { correct: 0, total: 0 };
+    const row = byChapter.get(c.id) || { correct: 0, total: 0 };
     const accuracy = row.total ? row.correct / row.total : null;
     const strength = accuracy === null ? "none" : accuracy >= 0.6 ? "strong" : accuracy >= 0.4 ? "moderate" : "weak";
     return { subject: c.subject, category: c.category, chapter: c.chapter, id: c.id, correct: row.correct, total: row.total, accuracy, strength };
   });
+  const knownIds = new Set(chapters.map((chapter) => chapter.id));
+  for (const [key, row] of byChapter) {
+    if (knownIds.has(key)) continue;
+    const { subject, chapter } = unmapped.get(key);
+    const accuracy = row.correct / row.total;
+    chaptersOut.push({
+      subject,
+      category: "Other",
+      chapter,
+      id: key,
+      correct: row.correct,
+      total: row.total,
+      accuracy,
+      strength: accuracy >= 0.6 ? "strong" : accuracy >= 0.4 ? "moderate" : "weak",
+    });
+  }
 
   const subjectMap: Record<string, typeof chaptersOut> = {};
   for (const c of chaptersOut) {

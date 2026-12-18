@@ -44,15 +44,60 @@ export async function getState(userId, { today, contestKey }) {
   };
   const todayParam: Record<string, [any, any]> = { today: [sql.NVarChar(10), day(today) || "1970-01-01"] };
 
-  const [planRows, taskRows, doneRows, chapterRows, answerRows, mistakeRows, attemptRows, testAnswerRows, registration, readRows, settings, mentorRows, missedTaskRows] = await Promise.all([
+  const [planRows, taskRows, doneRows, chapterRows, answerRows, strengthAnswerRows, mistakeRows, attemptRows, testAnswerRows, registration, readRows, settings, mentorRows, missedTaskRows] = await Promise.all([
     q("SELECT Signature FROM dbo.StudyPlans WHERE UserId = @u AND PlanDate = CAST(@today AS DATE)", todayParam),
     q(`SELECT t.TaskKey, t.TaskType, t.Title, t.Recommendation, t.Subject, t.Category, t.ChapterKey, t.Chapter, t.[File] AS [File], t.Weight, t.Minutes, t.IsCompleted, t.ScoreCorrect, t.ScoreTotal
        FROM dbo.StudyPlanTasks t JOIN dbo.StudyPlans p ON p.Id = t.PlanId WHERE p.UserId = @u AND p.PlanDate = CAST(@today AS DATE) ORDER BY t.SortOrder`, todayParam),
     q(`SELECT CONVERT(CHAR(10), p.PlanDate, 23) AS d, t.TaskKey AS id, t.Minutes AS m FROM dbo.StudyPlanTasks t JOIN dbo.StudyPlans p ON p.Id = t.PlanId
        WHERE p.UserId = @u AND t.IsCompleted = 1 ORDER BY p.PlanDate, t.SortOrder`),
     q("SELECT ChapterKey FROM dbo.ChapterProgress WHERE UserId = @u ORDER BY CompletedAt"),
-    q(`SELECT * FROM (SELECT TOP (3000) Id, CONVERT(CHAR(10), AnsweredOn, 23) AS d, Source AS src, Subject AS s, Chapter AS c, QuestionText AS q, IsCorrect AS ok
-       FROM dbo.PracticeAnswers WHERE UserId = @u ORDER BY Id DESC) latest ORDER BY Id`),
+    q(`SELECT Id, CONVERT(CHAR(10), AnsweredOn, 23) AS d, Source AS src, Subject AS s, Chapter AS c, QuestionText AS q, IsCorrect AS ok
+       FROM dbo.PracticeAnswers WHERE UserId = @u ORDER BY Id`),
+    q(`WITH DailyAttemptCounts AS (
+         SELECT dpa.UserId, s.Name AS Subject, c.Name AS Chapter, LEFT(dpq.QuestionText, 1000) AS QuestionText,
+           dpa.IsCorrect, COUNT_BIG(*) AS AttemptCount
+         FROM dbo.DailyPracticeAttempts dpa
+         JOIN dbo.DailyPracticeQuestions dpq ON dpq.Id = dpa.QuestionId
+         JOIN dbo.PyqTopics t ON t.Id = dpq.TopicId
+         JOIN dbo.PyqChapters c ON c.Id = t.ChapterId
+         JOIN dbo.PyqSubjects s ON s.Id = c.SubjectId
+         WHERE dpa.UserId = @u
+         GROUP BY dpa.UserId, s.Name, c.Name, LEFT(dpq.QuestionText, 1000), dpa.IsCorrect
+       ), PracticeLogs AS (
+         SELECT pa.Id, pa.AnsweredOn, pa.Source, pa.Subject, pa.Chapter, pa.QuestionText, pa.IsCorrect,
+           ROW_NUMBER() OVER (PARTITION BY pa.UserId, pa.Source, pa.Subject, pa.Chapter, pa.QuestionText, pa.IsCorrect ORDER BY pa.Id) AS LogNumber,
+           ISNULL(dac.AttemptCount, CAST(0 AS BIGINT)) AS DailyAttemptCount,
+           CASE WHEN EXISTS (
+             SELECT 1 FROM dbo.DailyPracticeQuestions dpq
+             JOIN dbo.PyqTopics t ON t.Id = dpq.TopicId
+             JOIN dbo.PyqChapters c ON c.Id = t.ChapterId
+             JOIN dbo.PyqSubjects s ON s.Id = c.SubjectId
+             WHERE LEFT(dpq.QuestionText, 1000) = pa.QuestionText AND s.Name = pa.Subject AND c.Name = pa.Chapter
+           ) THEN 1 ELSE 0 END AS IsDailyQuestion
+         FROM dbo.PracticeAnswers pa
+         LEFT JOIN DailyAttemptCounts dac ON dac.UserId = pa.UserId AND dac.Subject = pa.Subject AND dac.Chapter = pa.Chapter
+           AND dac.QuestionText = pa.QuestionText AND dac.IsCorrect = pa.IsCorrect
+         WHERE pa.UserId = @u
+       )
+       SELECT CONVERT(CHAR(10), AnsweredOn, 23) AS d, Source AS src, Subject AS s, Chapter AS c, QuestionText AS q, IsCorrect AS ok
+       FROM PracticeLogs
+       WHERE NOT (Source = 'daily' AND IsDailyQuestion = 1 AND LogNumber <= DailyAttemptCount)
+       UNION ALL
+       SELECT CONVERT(CHAR(10), dpa.AttemptedAt, 23), 'daily', CONVERT(NVARCHAR(50), s.Name), CONVERT(NVARCHAR(150), c.Name), dpq.QuestionText, dpa.IsCorrect
+       FROM dbo.DailyPracticeAttempts dpa
+       JOIN dbo.DailyPracticeQuestions dpq ON dpq.Id = dpa.QuestionId
+       JOIN dbo.PyqTopics t ON t.Id = dpq.TopicId
+       JOIN dbo.PyqChapters c ON c.Id = t.ChapterId
+       JOIN dbo.PyqSubjects s ON s.Id = c.SubjectId
+       WHERE dpa.UserId = @u
+       UNION ALL
+       SELECT CONVERT(CHAR(10), pya.AttemptedAt, 23), 'pyq', CONVERT(NVARCHAR(50), s.Name), CONVERT(NVARCHAR(150), c.Name), q.QuestionText, pya.IsCorrect
+       FROM dbo.PyqAttempts pya
+       JOIN dbo.PyqQuestions q ON q.Id = pya.QuestionId
+       LEFT JOIN dbo.PyqTopics t ON t.Id = q.TopicId
+       LEFT JOIN dbo.PyqChapters c ON c.Id = t.ChapterId
+       LEFT JOIN dbo.PyqSubjects s ON s.Id = c.SubjectId
+       WHERE pya.UserId = @u`),
     q("SELECT Subject, Chapter, QuestionText, OptionsJson, CorrectOption, Explanation, Reason, IsRevisited FROM dbo.MistakeBook WHERE UserId = @u ORDER BY Id"),
     q(`SELECT Id, TestType, TestKey, Title, IsVirtual, Status, ${toMs("StartedAt")} AS startedAt, ${toMs("EndsAt")} AS endsAt, ${toMs("SubmittedAt")} AS submittedAt,
        CONVERT(CHAR(10), SubmittedOn, 23) AS submittedOn, CurrentIndex, TimeTakenMs, TotalQuestions, Correct, Wrong, Skipped, Score, Accuracy
@@ -140,6 +185,7 @@ export async function getState(userId, { today, contestKey }) {
       daysMissed: Number(t.DaysMissed) || 1,
     })),
     answers: answerRows.map((r) => ({ d: r.d, src: r.src, s: r.s, c: r.c, q: r.q, ok: !!r.ok })),
+    strengthAnswers: strengthAnswerRows.map((r) => ({ d: r.d, src: r.src, s: r.s, c: r.c, q: r.q, ok: !!r.ok })),
     mistakes: mistakeRows.map((r) => ({
       subject: r.Subject, chapter: r.Chapter, text: r.QuestionText, options: JSON.parse(r.OptionsJson), answer: r.CorrectOption,
       explanation: r.Explanation || "", reason: r.Reason || "", revisited: !!r.IsRevisited,
@@ -205,7 +251,9 @@ export async function setTask(userId, { date, taskKey, completed, score, chapter
 // ---------------------------------------------------------------- practice answers + mistake book
 
 export async function addAnswers(userId, answers) {
-  const rows = (Array.isArray(answers) ? answers : []).filter((a) => a && day(a.d) && SOURCES.includes(a.src) && a.q).slice(0, 500)
+  const submitted = Array.isArray(answers) ? answers : [];
+  if (submitted.length > 500) throw new HttpError(400, "Submit no more than 500 answers at a time.");
+  const rows = submitted.filter((a) => a && day(a.d) && SOURCES.includes(a.src) && a.q)
     .map((a) => ({ d: a.d, src: a.src, s: text(a.s, 50) || "", c: text(a.c, 150) || "", q: text(a.q, 1000), ok: a.ok ? 1 : 0 }));
   if (!rows.length) return;
   const pool = await getDb();
@@ -382,7 +430,7 @@ export async function importLegacy(userId, legacy) {
   if (Array.isArray(legacy.mistakes)) { await addMistakes(userId, legacy.mistakes); summary.mistakes = legacy.mistakes.length; }
 
   if (Array.isArray(legacy.answers) && legacy.answers.length && (await one("SELECT COUNT(*) AS n FROM dbo.PracticeAnswers WHERE UserId = @u"))[0].n === 0) {
-    const list = legacy.answers.slice(-3000);
+    const list = legacy.answers;
     for (let i = 0; i < list.length; i += 500) await addAnswers(userId, list.slice(i, i + 500));
     summary.answers = list.length;
   }

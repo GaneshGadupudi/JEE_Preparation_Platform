@@ -82,6 +82,9 @@ MentorApplications ── MentorApplicationResumes (resume bytes)
 Streaks, accuracy, weekly study minutes, and the "done" log are calculated from `PracticeAnswers`, `StudyPlanTasks`
 (`CompletedAt`, `Minutes`) and `TestAttempts` (`TimeTakenMs`) so there is a single source of truth for each fact.
 
+Strength Map combines `PracticeAnswers` with the dedicated `DailyPracticeAttempts` and `PyqAttempts` records. Daily
+practice rows already represented in both tables are counted once; attempt history is not capped to a fixed row count.
+
 ## How the app reads and writes this data
 
 All of a student's data goes through `lib/user-data.ts` (server) and the routes under `app/api/me/`:
