@@ -507,6 +507,10 @@ export async function listPublishedDailyPracticeQuestions(limit = 9) {
         WHERE PracticeDate=@practiceDate`);
     if (snapshotResult.recordset[0]) {
       const snapshot = JSON.parse(snapshotResult.recordset[0].QuestionsJson);
+      const subjectOrder = ["Physics", "Chemistry", "Mathematics"];
+      snapshot.questions = (snapshot.questions || []).sort((left, right) => {
+        return subjectOrder.indexOf(left.subject) - subjectOrder.indexOf(right.subject);
+      });
       const dailyIds = [...new Set((snapshot.questions || [])
         .filter((question) => question.source === "daily" && Number.isSafeInteger(Number(question.id)))
         .map((question) => Number(question.id)))];
@@ -585,7 +589,11 @@ export async function listPublishedDailyPracticeQuestions(limit = 9) {
           ExamYear, Shift, ImageUrl, QuestionType, SubjectId, SubjectName, CategoryName, ChapterName, TopicName, SubtopicName, AvailableCount
         FROM Rotated
         WHERE ((PoolRank - 1 - StartRank + AvailableCount) % AvailableCount) < @perSubject
-        ORDER BY SubjectId, PoolRank`,
+        ORDER BY CASE SubjectName
+          WHEN N'Physics' THEN 0
+          WHEN N'Chemistry' THEN 1
+          WHEN N'Mathematics' THEN 2
+        END, PoolRank`,
       );
     const dailyIds = result.recordset.filter((row) => row.Source === "daily").map((row) => row.Id);
     const pyqIds = result.recordset.filter((row) => row.Source === "pyq").map((row) => Number(row.Id));

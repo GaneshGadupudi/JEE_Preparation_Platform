@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { Check, ClipboardList } from "lucide-react";
 import { MARKS, clock } from "@/lib/contest";
 import { getMockTests } from "@/lib/mock";
-import { predictedScore } from "@/lib/progress";
 import { useTestRunner } from "@/components/useTestRunner";
 import TestRoom, { Card, primary, soft } from "@/components/TestRoom";
 import TestResult from "@/components/TestResult";
@@ -65,8 +64,6 @@ export default function MockTests({ daysLeft, history, activeSession, ready, onH
   }, {})).sort((a, b) => a.correct / a.total - b.correct / b.total);
   const trend = [...history].reverse().slice(-6);
   const maxScore = tests[0].questions.length * MARKS.correct;
-  const prediction = predictedScore({ mocks: history, maxScore });
-
   return <div className="space-y-5">
     <div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">PRACTISE UNDER PRESSURE</p><h1 className="text-3xl font-extrabold text-[#18223c]">Mock tests</h1><p className="mt-2 text-sm text-[#73809b]">Choose a test, review its solutions after completion, or retake it whenever you need.</p></div>
 
@@ -112,36 +109,6 @@ export default function MockTests({ daysLeft, history, activeSession, ready, onH
         {chapterRows.length ? <div className="mt-4 space-y-3">{chapterRows.slice(0, 4).map((row) => <div key={`${row.subject}:${row.chapter}`}><div className="flex justify-between gap-3 text-sm"><span className="font-bold text-[#46516c]">{row.category && <small className="mr-1 font-normal text-[#8994aa]">{row.category} ·</small>}{row.chapter} <small className="font-normal text-[#8994aa]">{row.subject}</small></span><span className="text-xs text-[#73809b]">{Math.round((row.correct / row.total) * 100)}%</span></div><div className="mt-2 h-1.5 rounded-full bg-[#edf0f6]"><div className={`h-full rounded-full ${row.correct / row.total >= 0.6 ? "bg-[#4bbd99]" : "bg-[#e0788a]"}`} style={{ width: `${(row.correct / row.total) * 100}%` }} /></div></div>)}</div> : <p className="mt-3 text-sm text-[#73809b]">Your weakest chapters will appear here after a mock test.</p>}
       </Card>
     </div>
-    <div className="grid gap-4 lg:grid-cols-2">
-      {prediction.available ? (
-        <Card>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">PREDICTED SCORE</p>
-              <h2 className="mt-1 text-lg font-extrabold text-[#27314c]">Your likely range</h2>
-              <p className="mt-1 text-xs text-[#73809b]">Based on your last {prediction.basedOn} mock test{prediction.basedOn === 1 ? "" : "s"}.</p>
-            </div>
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-[#e4e8f1] bg-white p-4">
-              <small className="block text-xs font-semibold text-[#7b879e]">Estimated range</small>
-              <strong className="mt-1 block text-2xl text-[#202a45]">{prediction.predLo} – {prediction.predHi} / {maxScore}</strong>
-            </div>
-            <div className="rounded-2xl border border-[#e4e8f1] bg-white p-4">
-              <small className="block text-xs font-semibold text-[#7b879e]">Your recent average</small>
-              <strong className="mt-1 block text-2xl text-[#202a45]">{prediction.avg} / {maxScore}</strong>
-            </div>
-          </div>
-          <p className="mt-3 text-sm text-[#73809b]">Your mocks so far span {prediction.lo} – {prediction.hi}. The more mocks you sit, the tighter this range gets.</p>
-        </Card>
-      ) : (
-        <Card>
-          <p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">PREDICTED SCORE</p>
-          <p className="mt-4 text-sm text-[#73809b]">Sit {prediction.need} more mock test{prediction.need === 1 ? "" : "s"} to unlock a predicted score range.</p>
-        </Card>
-      )}
-    </div>
-
     <Card>
       <p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">BEFORE YOU START</p>
       <ul className="mt-3 grid gap-2 text-xs leading-5 text-[#73809b] sm:grid-cols-2"><li>+{MARKS.correct} for a correct answer, {MARKS.wrong} for a wrong one, 0 if skipped.</li><li>The timer cannot be paused. Time-up submits your paper automatically.</li><li>Use "Mark for review" to return to doubtful questions from the palette.</li><li>Wrong answers go to your mistake book. Pick the reason for each one on the result page.</li></ul>

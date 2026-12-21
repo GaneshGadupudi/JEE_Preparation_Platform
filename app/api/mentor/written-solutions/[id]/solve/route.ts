@@ -5,6 +5,8 @@ import {
   submitWrittenSolution,
 } from "@/lib/written-solutions-db";
 import { saveSolutionImage } from "@/lib/solutions-storage";
+import { getMentorSubjectName } from "@/lib/mentor-question-access";
+import { matchesMentorSubject } from "@/lib/mentor-subject.mjs";
 
 export async function POST(request, context) {
   try {
@@ -18,6 +20,15 @@ export async function POST(request, context) {
 
     const { id } = await context.params;
     const mentorId = Number(session.sub);
+    const subjectName = session.role === "mentor"
+      ? await getMentorSubjectName(mentorId)
+      : null;
+    if (session.role === "mentor" && !subjectName) {
+      return NextResponse.json(
+        { error: "Your mentor account does not have an assigned subject." },
+        { status: 403 }
+      );
+    }
 
     const existing = await getWrittenSolutionById(id);
     if (!existing) {
@@ -27,6 +38,13 @@ export async function POST(request, context) {
     if (existing.MentorId && existing.MentorId !== mentorId && session.role !== "admin") {
       return NextResponse.json(
         { error: "This request is assigned to another mentor." },
+        { status: 403 }
+      );
+    }
+
+    if (session.role === "mentor" && !matchesMentorSubject(subjectName, existing.Subject)) {
+      return NextResponse.json(
+        { error: "This request is outside your assigned subject." },
         { status: 403 }
       );
     }
@@ -55,6 +73,7 @@ export async function POST(request, context) {
       mimeType: saved.mimeType,
       fileSize: saved.fileSize,
       mentorNotes: notes,
+      subjectName,
     });
 
     if (!updated) {

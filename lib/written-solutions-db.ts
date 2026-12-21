@@ -182,13 +182,16 @@ export async function getStudentWrittenSolutions(studentId) {
  * - Mentor's in-progress (Assigned) requests
  * - Mentor's completed/sent solutions (within 30 days)
  */
-export async function getMentorWrittenSolutions(mentorId) {
+export async function getMentorWrittenSolutions(mentorId, subjectName = null) {
   await purgeExpiredWrittenSolutions();
 
   const pool = await getDb();
 
   // 1. Pending unassigned requests
-  const pendingRes = await pool.request().query(`
+  const pendingRes = await pool
+    .request()
+    .input("subjectName", sql.NVarChar(100), subjectName)
+    .query(`
     SELECT
       r.Id,
       r.RequestId,
@@ -203,6 +206,7 @@ export async function getMentorWrittenSolutions(mentorId) {
     FROM dbo.WrittenSolutionRequests r
     JOIN dbo.Users s ON s.Id = r.StudentId
     WHERE r.Status = 'Pending'
+      AND (@subjectName IS NULL OR LOWER(LTRIM(RTRIM(r.Subject))) = LOWER(@subjectName))
     ORDER BY r.CreatedAt ASC
   `);
 
@@ -304,12 +308,13 @@ export async function getMentorWrittenSolutions(mentorId) {
 /**
  * Mentor accepts a pending request.
  */
-export async function acceptWrittenSolutionRequest(requestId, mentorId) {
+export async function acceptWrittenSolutionRequest(requestId, mentorId, subjectName = null) {
   const pool = await getDb();
 
   const res = await pool
     .request()
     .input("mentorId", sql.Int, mentorId)
+    .input("subjectName", sql.NVarChar(100), subjectName)
     .input("idOrReqId", sql.NVarChar(50), String(requestId))
     .query(`
       UPDATE dbo.WrittenSolutionRequests
@@ -325,6 +330,7 @@ export async function acceptWrittenSolutionRequest(requestId, mentorId) {
         INSERTED.AssignedAt
       WHERE (CAST(Id AS NVARCHAR(50)) = @idOrReqId OR RequestId = @idOrReqId)
         AND Status = 'Pending'
+        AND (@subjectName IS NULL OR LOWER(LTRIM(RTRIM(Subject))) = LOWER(@subjectName))
     `);
 
   if (!res.recordset || res.recordset.length === 0) {
@@ -351,6 +357,7 @@ export async function submitWrittenSolution({
   mimeType,
   fileSize,
   mentorNotes = null,
+  subjectName = null,
 }) {
   const pool = await getDb();
 
@@ -364,6 +371,7 @@ export async function submitWrittenSolution({
     .input("mimeType", sql.NVarChar(100), mimeType)
     .input("fileSize", sql.Int, fileSize)
     .input("mentorNotes", sql.NVarChar(1000), mentorNotes ? mentorNotes.trim() : null)
+    .input("subjectName", sql.NVarChar(100), subjectName)
     .query(`
       UPDATE dbo.WrittenSolutionRequests
       SET
@@ -391,6 +399,7 @@ export async function submitWrittenSolution({
         INSERTED.ExpiresAt
       WHERE (CAST(Id AS NVARCHAR(50)) = @idOrReqId OR RequestId = @idOrReqId)
         AND (MentorId = @mentorId OR MentorId IS NULL)
+        AND (@subjectName IS NULL OR LOWER(LTRIM(RTRIM(Subject))) = LOWER(@subjectName))
     `);
 
   if (!res.recordset || res.recordset.length === 0) {

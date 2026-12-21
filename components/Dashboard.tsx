@@ -640,7 +640,6 @@ function DashboardApp() {
   }
 
   const weekTargetHours = Math.round(stats.weekTarget / 60);
-  const weekPercent = Math.min(100, Math.round((stats.weekMinutes / stats.weekTarget) * 100));
   const todayLabel = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const choosePracticeAnswer = async (index) => {
     if (practiceAnswer !== null || !currentQuestion || practiceSubmitting) return;
@@ -729,7 +728,7 @@ function DashboardApp() {
     }
   };
   const pyqQuestionNumber = (pyqPage - 1) * 20 + pyqQuestionIndex + 1;
-  const overview = <div className="space-y-4"><section className="flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-[#dcd8fb] bg-gradient-to-r from-[#f1efff] to-[#fbfbff] p-5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e7e1ff] text-[#7564ed]"><Clock3 size={18} /></span><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR NEXT EXAM</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">{profile.target}</h2><p className="mt-1 text-[10px] text-[#7d879e]">Your {profile.target} target date is {examDateLabel}.</p></div></div><div className="flex items-center gap-3"><div className="text-right"><strong className="block text-3xl font-extrabold text-[#282354]">{examDays}</strong><span className="text-[10px] text-[#7d879e]">days to go</span></div><button onClick={() => go("profile")} className="grid h-8 w-8 place-items-center rounded-lg border border-[#dcd8fb] bg-white text-[#7564ed]" aria-label="Edit exam date"><ChevronRight size={15} /></button></div></section><div className="grid gap-4 lg:grid-cols-[1.35fr_.9fr]"><Card><div className="flex items-start justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">BUILD YOUR RHYTHM</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Daily consistency</h2></div><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f0edff] text-[#7564ed]"><Flame size={15} /></span></div><div className="mt-4 flex items-end gap-2"><strong className="text-2xl text-[#202944]">{stats.streak}</strong><span className="mb-1 text-[10px] text-[#7d879e]">day streak</span></div><p className="mt-2 text-[10px] leading-5 text-[#7d879e]">Show up for one focused session today. Small steps compound.</p><div className="mt-4 flex justify-between text-[9px] font-bold text-[#9aa3b5]">{stats.week.map((day) => <span key={day.key} title={day.key} className={`grid h-6 w-6 place-items-center rounded-full ${day.active ? "bg-[#7564ed] text-white" : "bg-[#f1f3f7]"} ${day.today ? "ring-1 ring-[#b9adff] ring-offset-1" : ""}`}>{day.label}</span>)}</div></Card><Card><div className="flex items-start justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">THIS WEEK</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Weekly target</h2></div><button onClick={() => go("progress")} className="text-[10px] font-bold text-[#7564ed]">Details →</button></div><div className="mt-4 flex items-end gap-1"><strong className="text-2xl text-[#202944]">{weekHours}</strong><span className="mb-1 text-[10px] text-[#7d879e]">/ {weekTargetHours} hrs</span><span className="mb-1 ml-auto text-[9px] font-bold text-[#7564ed]">{weekPercent}%</span></div><div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#7564ed]" style={{ width: `${weekPercent}%` }} /></div><p className="mt-3 text-[10px] text-[#7d879e]">Study tasks and practice keep your target moving.</p></Card></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Check} label="Plan completed" value={`${Math.round((planDone / planTotal) * 100)}%`} hint={`${planDone} of ${planTotal} tasks`} tone="bg-[#eeeaff] text-[#6855d0]" /><Metric icon={BrainCircuit} label="Questions today" value={stats.todayCount} hint="Start your daily practice" tone="bg-[#e4f8f5] text-[#278f82}" /><Metric icon={Flame} label="Study streak" value={`${stats.streak} day${stats.streak === 1 ? "" : "s"}`} hint="One day at a time" tone="bg-[#fff3dc] text-[#b67821]" /><Metric icon={BookOpen} label="Mistakes to revisit" value={mistakes.length} hint="Your personal revision list" tone="bg-[#ffe8eb] text-[#c7586d]" /></div><div className="grid gap-4 xl:grid-cols-[1.25fr_.75fr]"><Card><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR PERSONAL PLAN</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Today&apos;s study plan</h2></div><button onClick={() => go("study-plan")} className="text-[10px] font-extrabold text-[#6958d2]">See all →</button></div><div className="mt-4 space-y-1">{planTasks.slice(0, 4).map((task) => <button key={task.id} onClick={() => go("study-plan")} className="flex w-full items-center gap-3 border-b border-[#edf0f5] py-3 text-left last:border-0"><span className={`grid h-5 w-5 place-items-center rounded-md border text-[10px] ${completed.includes(task.id) ? "border-[#9ad7c9] bg-[#ddf6ed] text-[#2c967b]" : "border-[#cdd4e2] bg-white text-transparent"}`}><Check size={12} /></span><span className={`flex-1 text-xs font-bold ${completed.includes(task.id) ? "text-[#8d96a8] line-through" : "text-[#46516c]"}`}>{task.title}<small className="mt-1 block text-[9px] font-normal text-[#9aa3b5]">{task.type === "chapter" ? `${task.subject} · ${task.chapter}` : task.type === "mistakes" ? "Revision · Mistake book review" : "Study routine · Daily commitment"}</small></span><span className="text-[9px] text-[#8994aa]">{task.minutes} min</span></button>)}</div><div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#7564ed]" style={{ width: `${Math.round((planDone / planTotal) * 100)}%` }} /></div><p className="mt-2 text-right text-[9px] text-[#8994aa]">{planDone} of {planTotal} complete</p></Card><Card className="border-[#dcd8fb] bg-gradient-to-br from-[#f4f1ff] to-white"><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8175bd]">DAILY PRACTICE</p><h2 className="mt-1 text-sm font-extrabold text-[#29274e]">Problems of the day</h2></div><span className="text-[9px] font-extrabold text-[#4bbd99]">TODAY</span></div><p className="mt-4 text-xs leading-5 text-[#707b94]">A focused set across Physics, Chemistry and Mathematics, with explanations to learn from every answer.</p><div className="mt-4 flex flex-wrap gap-2 text-[10px]"><span className="rounded-lg border border-[#dce8f6] bg-white px-2 py-1 text-[#5f82ac]">Physics 3</span><span className="rounded-lg border border-[#eadff8] bg-white px-2 py-1 text-[#8465b6]">Chemistry 3</span><span className="rounded-lg border border-[#f0e4c9] bg-white px-2 py-1 text-[#b0833b]">Maths 3</span></div><p className="mt-4 text-[9px] text-[#8994aa]">9 questions · About 15 min</p><Button className="mt-4 w-full" onClick={() => go("practice")}>Start daily practice <ChevronRight size={14} /></Button></Card></div><div className="grid gap-4 xl:grid-cols-[1.25fr_.75fr]"><Card><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">WEEKLY CHALLENGE</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Your weekend checkpoint</h2></div><Trophy size={16} className="text-[#d29a3a]" /></div><p className="mt-3 text-[10px] leading-5 text-[#7d879e]">A common, timed challenge for participating students. Your score, rank and percentile appear here after a challenge opens.</p><div className="mt-3 rounded-xl border border-[#e4e8f1] bg-[#fafbfe] p-3 text-[10px] text-[#69758d]"><div className="flex justify-between py-1"><span>Physics</span><b>25</b></div><div className="flex justify-between py-1"><span>Chemistry</span><b>25</b></div><div className="flex justify-between py-1"><span>Maths</span><b>25</b></div><div className="mt-1 flex justify-between border-t border-[#e4e8f1] pt-2"><span>Total</span><b>75 questions</b></div></div><button onClick={() => go("challenge")} className="mt-3 w-full rounded-xl border border-[#dfe3ef] px-3 py-2 text-[10px] font-extrabold text-[#34405b]">Explore challenge →</button></Card><Card><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR NEXT STEP</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Keep your momentum</h2><p className="mt-4 text-sm font-bold text-[#46516c]">&quot;Consistent beats long, random hours.&quot;</p><p className="mt-3 text-[10px] leading-5 text-[#7d879e]">Complete a study task or try today&apos;s practice to start building a picture of your progress.</p><button onClick={() => go("progress")} className="mt-4 text-[10px] font-extrabold text-[#6958d2]">View my progress →</button></Card></div><Card className="flex flex-wrap items-center justify-between gap-4 border-[#dcd8fb] bg-gradient-to-r from-[#f4f1ff] to-white"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8175bd]">YOUR ON-DEMAND COMPANION</p><h2 className="mt-1 text-sm font-extrabold text-[#29274e]">A little help goes a long way</h2></div><div className="flex items-center gap-3"><Button onClick={() => go("practice")}>Open AI tutor →</Button></div></Card></div>;
+  const overview = <div className="space-y-4"><section className="flex flex-wrap items-center justify-between gap-5 overflow-hidden rounded-2xl border border-[#dcd8fb] bg-gradient-to-r from-[#f1efff] to-[#fbfbff] p-5"><div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e7e1ff] text-[#7564ed]"><Clock3 size={18} /></span><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR NEXT EXAM</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">{profile.target}</h2><p className="mt-1 text-[10px] text-[#7d879e]">Your {profile.target} target date is {examDateLabel}.</p></div></div><div className="flex items-center gap-3"><div className="text-right"><strong className="block text-3xl font-extrabold text-[#282354]">{examDays}</strong><span className="text-[10px] text-[#7d879e]">days to go</span></div><button onClick={() => go("profile")} className="grid h-8 w-8 place-items-center rounded-lg border border-[#dcd8fb] bg-white text-[#7564ed]" aria-label="Edit exam date"><ChevronRight size={15} /></button></div></section><div className="grid gap-4"><Card><div className="flex items-start justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">BUILD YOUR RHYTHM</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Daily consistency</h2></div><span className="grid h-8 w-8 place-items-center rounded-lg bg-[#f0edff] text-[#7564ed]"><Flame size={15} /></span></div><div className="mt-4 flex items-end gap-2"><strong className="text-2xl text-[#202944]">{stats.streak}</strong><span className="mb-1 text-[10px] text-[#7d879e]">day streak</span></div><p className="mt-2 text-[10px] leading-5 text-[#7d879e]">Show up for one focused session today. Small steps compound.</p><div className="mt-4 flex justify-between text-[9px] font-bold text-[#9aa3b5]">{stats.week.map((day) => <span key={day.key} title={day.key} className={`grid h-6 w-6 place-items-center rounded-full ${day.active ? "bg-[#7564ed] text-white" : "bg-[#f1f3f7]"} ${day.today ? "ring-1 ring-[#b9adff] ring-offset-1" : ""}`}>{day.label}</span>)}</div></Card></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={Check} label="Plan completed" value={`${Math.round((planDone / planTotal) * 100)}%`} hint={`${planDone} of ${planTotal} tasks`} tone="bg-[#eeeaff] text-[#6855d0]" /><Metric icon={BrainCircuit} label="Questions today" value={stats.todayCount} hint="Start your daily practice" tone="bg-[#e4f8f5] text-[#278f82}" /><Metric icon={Flame} label="Study streak" value={`${stats.streak} day${stats.streak === 1 ? "" : "s"}`} hint="One day at a time" tone="bg-[#fff3dc] text-[#b67821]" /><Metric icon={BookOpen} label="Mistakes to revisit" value={mistakes.length} hint="Your personal revision list" tone="bg-[#ffe8eb] text-[#c7586d]" /></div><div className="grid gap-4 xl:grid-cols-[1.25fr_.75fr]"><Card><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR PERSONAL PLAN</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Today&apos;s study plan</h2></div><button onClick={() => go("study-plan")} className="text-[10px] font-extrabold text-[#6958d2]">See all →</button></div><div className="mt-4 space-y-1">{planTasks.slice(0, 4).map((task) => <button key={task.id} onClick={() => go("study-plan")} className="flex w-full items-center gap-3 border-b border-[#edf0f5] py-3 text-left last:border-0"><span className={`grid h-5 w-5 place-items-center rounded-md border text-[10px] ${completed.includes(task.id) ? "border-[#9ad7c9] bg-[#ddf6ed] text-[#2c967b]" : "border-[#cdd4e2] bg-white text-transparent"}`}><Check size={12} /></span><span className={`flex-1 text-xs font-bold ${completed.includes(task.id) ? "text-[#8d96a8] line-through" : "text-[#46516c]"}`}>{task.title}<small className="mt-1 block text-[9px] font-normal text-[#9aa3b5]">{task.type === "chapter" ? `${task.subject} · ${task.chapter}` : task.type === "mistakes" ? "Revision · Mistake book review" : "Study routine · Daily commitment"}</small></span><span className="text-[9px] text-[#8994aa]">{task.minutes} min</span></button>)}</div><div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#7564ed]" style={{ width: `${Math.round((planDone / planTotal) * 100)}%` }} /></div><p className="mt-2 text-right text-[9px] text-[#8994aa]">{planDone} of {planTotal} complete</p></Card><Card className="border-[#dcd8fb] bg-gradient-to-br from-[#f4f1ff] to-white"><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8175bd]">DAILY PRACTICE</p><h2 className="mt-1 text-sm font-extrabold text-[#29274e]">Problems of the day</h2></div><span className="text-[9px] font-extrabold text-[#4bbd99]">TODAY</span></div><p className="mt-4 text-xs leading-5 text-[#707b94]">A focused set across Physics, Chemistry and Mathematics, with explanations to learn from every answer.</p><div className="mt-4 flex flex-wrap gap-2 text-[10px]"><span className="rounded-lg border border-[#dce8f6] bg-white px-2 py-1 text-[#5f82ac]">Physics 3</span><span className="rounded-lg border border-[#eadff8] bg-white px-2 py-1 text-[#8465b6]">Chemistry 3</span><span className="rounded-lg border border-[#f0e4c9] bg-white px-2 py-1 text-[#b0833b]">Maths 3</span></div><p className="mt-4 text-[9px] text-[#8994aa]">9 questions · About 15 min</p><Button className="mt-4 w-full" onClick={() => go("practice")}>Start daily practice <ChevronRight size={14} /></Button></Card></div><div className="grid gap-4 xl:grid-cols-[1.25fr_.75fr]"><Card><div className="flex items-center justify-between"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">WEEKLY CHALLENGE</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Your weekend checkpoint</h2></div><Trophy size={16} className="text-[#d29a3a]" /></div><p className="mt-3 text-[10px] leading-5 text-[#7d879e]">A common, timed challenge for participating students. Your score, rank and percentile appear here after a challenge opens.</p><div className="mt-3 rounded-xl border border-[#e4e8f1] bg-[#fafbfe] p-3 text-[10px] text-[#69758d]"><div className="flex justify-between py-1"><span>Physics</span><b>25</b></div><div className="flex justify-between py-1"><span>Chemistry</span><b>25</b></div><div className="flex justify-between py-1"><span>Maths</span><b>25</b></div><div className="mt-1 flex justify-between border-t border-[#e4e8f1] pt-2"><span>Total</span><b>75 questions</b></div></div><button onClick={() => go("challenge")} className="mt-3 w-full rounded-xl border border-[#dfe3ef] px-3 py-2 text-[10px] font-extrabold text-[#34405b]">Explore challenge →</button></Card><Card><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">YOUR NEXT STEP</p><h2 className="mt-1 text-sm font-extrabold text-[#27314c]">Keep your momentum</h2><p className="mt-4 text-sm font-bold text-[#46516c]">&quot;Consistent beats long, random hours.&quot;</p><p className="mt-3 text-[10px] leading-5 text-[#7d879e]">Complete a study task or try today&apos;s practice to start building a picture of your progress.</p><button onClick={() => go("progress")} className="mt-4 text-[10px] font-extrabold text-[#6958d2]">View my progress →</button></Card></div><Card className="flex flex-wrap items-center justify-between gap-4 border-[#dcd8fb] bg-gradient-to-r from-[#f4f1ff] to-white"><div><p className="text-[10px] font-extrabold tracking-[.16em] text-[#8175bd]">YOUR ON-DEMAND COMPANION</p><h2 className="mt-1 text-sm font-extrabold text-[#29274e]">A little help goes a long way</h2></div><div className="flex items-center gap-3"><Button onClick={() => go("practice")}>Open AI tutor →</Button></div></Card></div>;
 
   const activePlanTask = planTasks.find((task) => task.id === activeTaskId);
   const taskMeta = (task) => [
@@ -781,17 +780,12 @@ function DashboardApp() {
           <p className="mt-2 text-xs text-[#9a6b00]">{syllabus.remaining} chapters remain; the plan adds at most one catch-up chapter while keeping revision and timed practice in focus.</p>
         )}
       </Card>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Card>
           <p className="text-[10px] font-extrabold tracking-wide text-[#8993ac]">SYLLABUS COVERAGE</p>
           <p className="mt-2 text-2xl font-extrabold text-[#27314c]">{syllabus.percent}%</p>
           <p className="text-xs text-[#73809b]">{syllabus.completed} of {syllabus.total} chapters completed</p>
           <div className="mt-3 h-1.5 rounded-full bg-[#edf0f6]"><div className="h-full rounded-full bg-[#4bbd99]" style={{ width: `${syllabus.percent}%` }} /></div>
-        </Card>
-        <Card>
-          <p className="text-[10px] font-extrabold tracking-wide text-[#8993ac]">TODAY&apos;S WORKLOAD</p>
-          <p className="mt-2 text-2xl font-extrabold text-[#27314c]">{planDone}/{planTasks.length}</p>
-          <p className="text-xs text-[#73809b]">{planTasks.reduce((sum, task) => sum + (Number(task.minutes) || 0), 0)} estimated minutes · {planTasks.length} tasks</p>
         </Card>
         <Card>
           <p className="text-[10px] font-extrabold tracking-wide text-[#8993ac]">UPCOMING TARGET</p>
@@ -1179,49 +1173,149 @@ function DashboardApp() {
         group: `${chapter.category ? `${chapter.category} · ` : ""}${chapter.name}`,
       }))),
   ];
-  const pyqView = <div className="space-y-5">
-    <div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">{isPyqPractice ? "PREVIOUS YEAR QUESTIONS" : "ADMIN-VERIFIED QUESTION BANK"}</p><h1 className="text-3xl font-extrabold tracking-tight text-[#18223c]">{isPyqPractice ? "PYQ Practice" : "Practice Questions"}</h1><p className="mt-2 text-sm text-[#73809b]">{isPyqPractice ? "Practice published JEE Main and JEE Advanced previous-year questions, one question at a time." : "Choose a subject, chapter, and topic. Only questions published by an admin are available here."}</p></div>
-    <Card><div className="grid gap-4 md:grid-cols-3">
-      <label className="text-xs font-bold text-[#46516b]">Subject<ResponsiveSelect value={pyqSubject} onChange={(value) => { setPyqSubject(value); setPyqChapter("all"); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Subject" placeholder="Select a subject" options={pyqSubjectOptions} /></label>
-      <label className="text-xs font-bold text-[#46516b]">Chapter<ResponsiveSelect value={pyqChapter} onChange={(value) => { setPyqChapter(value); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Chapter" placeholder="Select a subject first" options={pyqChapterOptions} disabled={!pyqSubject} /></label>
-      <label className="text-xs font-bold text-[#46516b]">Topic<ResponsiveSelect value={pyqTopic} onChange={(value) => { setPyqTopic(value); setPyqPage(1); setPyqQuestionIndex(0); }} className="mt-2 w-full" ariaLabel="Topic" placeholder="Select a subject first" options={pyqTopicOptions} disabled={!pyqSubject} /></label>
-    </div><div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-4"><p className="text-xs text-[#73809b]">{pyqSubject ? <><strong className="text-[#27314c]">{pyqData.total}</strong> question{pyqData.total === 1 ? "" : "s"} match your selection.</> : "Select a subject to load questions."}</p><span className="rounded-full bg-[#f0edff] px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#6958d2]">{isPyqPractice ? "PYQ DATABASE" : "JEE MAIN + ADVANCED"}</span></div></Card>
-    <div>
-      {!pyqSubject && <Card><p className="text-sm text-[#73809b]">Choose a subject above to view practice questions.</p></Card>}
-      {pyqData.error && <Card><p className="text-sm text-[#bd4a5a]">{pyqData.error}</p></Card>}
-      {pyqData.loading && <LoadingExperience variant="practice" compact />}
-      {pyqSubject && !pyqData.error && !pyqData.loading && !filteredPyqs.length && <Card><p className="text-sm text-[#73809b]">No questions are available for this selection yet.</p></Card>}
-      {!pyqData.loading && filteredPyqs.map((question, index) => (
-        <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
-          <PyqQuestionCard
-            question={question}
-            index={(pyqPage - 1) * 20 + index}
-            onAttempt={(attempt) => logStrengthAttempt({
-              d: dayKey(),
-              src: question.source,
-              s: question.subject,
-              c: question.chapter,
-              q: question.text,
-              ok: attempt.isCorrect,
-            })}
-          />
+  const pyqView = (
+    <div className="space-y-4 sm:space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <p className="mb-1.5 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">
+            {isPyqPractice ? "PREVIOUS YEAR QUESTIONS" : "ADMIN-VERIFIED QUESTION BANK"}
+          </p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#18223c] sm:text-3xl">
+            {isPyqPractice ? "PYQ Practice" : "Practice Questions"}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[#73809b]">
+            {isPyqPractice
+              ? "Practice published JEE Main and JEE Advanced previous-year questions, one question at a time."
+              : "Choose a subject, chapter, and topic. Only questions published by an admin are available here."}
+          </p>
         </div>
-      ))}
+      </header>
+
+      <Card className="p-4 sm:p-5">
+        <div className="mb-4">
+          <h2 className="text-sm font-extrabold text-[#27314c]">Find a question</h2>
+          <p className="mt-1 text-xs text-[#8994aa]">Narrow your practice by subject, chapter, and topic.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+          <label className="min-w-0 text-xs font-bold text-[#46516b]">
+            Subject
+            <ResponsiveSelect
+              value={pyqSubject}
+              onChange={(value) => { setPyqSubject(value); setPyqChapter("all"); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }}
+              className="mt-1.5 w-full"
+              ariaLabel="Subject"
+              placeholder="Select a subject"
+              options={pyqSubjectOptions}
+            />
+          </label>
+          <label className="min-w-0 text-xs font-bold text-[#46516b]">
+            Chapter
+            <ResponsiveSelect
+              value={pyqChapter}
+              onChange={(value) => { setPyqChapter(value); setPyqTopic("all"); setPyqPage(1); setPyqQuestionIndex(0); }}
+              className="mt-1.5 w-full"
+              ariaLabel="Chapter"
+              placeholder="Select a subject first"
+              options={pyqChapterOptions}
+              disabled={!pyqSubject}
+            />
+          </label>
+          <label className="min-w-0 text-xs font-bold text-[#46516b]">
+            Topic
+            <ResponsiveSelect
+              value={pyqTopic}
+              onChange={(value) => { setPyqTopic(value); setPyqPage(1); setPyqQuestionIndex(0); }}
+              className="mt-1.5 w-full"
+              ariaLabel="Topic"
+              placeholder="Select a subject first"
+              options={pyqTopicOptions}
+              disabled={!pyqSubject}
+            />
+          </label>
+        </div>
+        <div className="mt-4 flex flex-col gap-2 border-t border-[#edf0f5] pt-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-[#73809b]">
+            {pyqSubject
+              ? <><strong className="text-[#27314c]">{pyqData.total}</strong> question{pyqData.total === 1 ? "" : "s"} match your selection.</>
+              : "Select a subject to load questions."}
+          </p>
+          <span className="w-fit rounded-full bg-[#f0edff] px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#6958d2]">
+            {isPyqPractice ? "PYQ DATABASE" : "JEE MAIN + ADVANCED"}
+          </span>
+        </div>
+      </Card>
+
+      <div className="space-y-4">
+        {!pyqSubject && <Card className="p-4 sm:p-5"><p className="text-sm text-[#73809b]">Choose a subject above to view practice questions.</p></Card>}
+        {pyqData.error && <Card role="alert" className="p-4 text-sm text-[#bd4a5a] sm:p-5">{pyqData.error}</Card>}
+        {pyqData.loading && <LoadingExperience variant="practice" compact />}
+        {pyqSubject && !pyqData.error && !pyqData.loading && !filteredPyqs.length && (
+          <Card className="p-4 sm:p-5"><p className="text-sm text-[#73809b]">No questions are available for this selection yet.</p></Card>
+        )}
+        {!pyqData.loading && filteredPyqs.map((question, index) => (
+          <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <PyqQuestionCard
+                question={question}
+                index={(pyqPage - 1) * 20 + index}
+                onAttempt={(attempt) => logStrengthAttempt({
+                  d: dayKey(),
+                  src: question.source,
+                  s: question.subject,
+                  c: question.chapter,
+                  q: question.text,
+                  ok: attempt.isCorrect,
+                })}
+              />
+              {index === pyqQuestionIndex && (
+                <Card className="h-fit bg-gradient-to-b from-[#f4f1ff] to-white">
+                  <AiTutor
+                    key={`${question.source}:${question.id}`}
+                    context={{
+                      subject: question.subject,
+                      chapter: question.chapter,
+                      text: question.text,
+                      hint: question.hint,
+                      options: question.options,
+                    }}
+                  >
+                    <div className="mt-4 border-t border-[#e6e1f7] pt-4">
+                      <p className="mb-2 text-xs font-bold text-[#59647d]">Still unclear?</p>
+                      <RequestWrittenSolutionButton
+                        question={question.text || ""}
+                        subject={question.subject || ""}
+                        chapter={question.chapter || ""}
+                        options={question.options || []}
+                        writtenSolutions={writtenSolutions}
+                        onSolutionRequested={(newReq) => setWrittenSolutions((prev) => [newReq, ...prev])}
+                        onViewSolutions={() => go("mentor-solutions")}
+                      />
+                    </div>
+                  </AiTutor>
+                </Card>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {pyqData.total > 1 && (
+        <div className="rounded-2xl border border-[#e4e8f1] bg-white p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between gap-3 text-xs font-bold text-[#73809b]">
+            <span>Question {pyqQuestionNumber} of {pyqData.total}</span>
+            <span>{Math.round((pyqQuestionNumber / pyqData.total) * 100)}% complete</span>
+          </div>
+          <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-[#edf0f6]">
+            <div className="h-full rounded-full bg-[#7564ed] transition-all" style={{ width: `${(pyqQuestionNumber / pyqData.total) * 100}%` }} />
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-3">
+            <Button className="w-full sm:w-auto" variant="ghost" disabled={pyqQuestionNumber <= 1 || pyqData.loading} onClick={previousPyqQuestion}>Previous question</Button>
+            <Button className="w-full sm:w-auto" disabled={pyqQuestionNumber >= pyqData.total || pyqData.loading} onClick={nextPyqQuestion}>Next question <ChevronRight size={15} /></Button>
+          </div>
+        </div>
+      )}
     </div>
-    {pyqData.total > 1 && <div className="rounded-2xl border border-[#e4e8f1] bg-white p-4">
-      <div className="mb-3 flex items-center justify-between text-xs font-bold text-[#73809b]">
-        <span>Question {pyqQuestionNumber} of {pyqData.total}</span>
-        <span>{Math.round((pyqQuestionNumber / pyqData.total) * 100)}% complete</span>
-      </div>
-      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-[#edf0f6]">
-        <div className="h-full rounded-full bg-[#7564ed] transition-all" style={{ width: `${(pyqQuestionNumber / pyqData.total) * 100}%` }} />
-      </div>
-      <div className="flex justify-between gap-3">
-        <Button variant="ghost" disabled={pyqQuestionNumber <= 1 || pyqData.loading} onClick={previousPyqQuestion}>Previous question</Button>
-        <Button disabled={pyqQuestionNumber >= pyqData.total || pyqData.loading} onClick={nextPyqQuestion}>Next question <ChevronRight size={15} /></Button>
-      </div>
-    </div>}
-  </div>;
+  );
 
   const preferenceGroups: Array<{ key: "exams" | "strengths" | "focus"; legend: string; options: string[] }> = [
     { key: "exams", legend: "Which exams would you like to prepare for?", options: ["JEE Main", "JEE Advanced", "EAMCET"] },

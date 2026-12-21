@@ -3,11 +3,7 @@ import { getDb, sql } from "@/lib/db";
 import { getTaxonomy } from "@/lib/pyq-db";
 import { getSingleMentorSubject } from "@/lib/mentor-subject.mjs";
 
-export async function getMentorQuestionAccess() {
-  const session = await getSession();
-  if (!session || session.role !== "mentor") return null;
-
-  const mentorId = Number(session.sub);
+export async function getMentorSubjectName(mentorId: number) {
   if (!Number.isSafeInteger(mentorId) || mentorId < 1) return null;
 
   const pool = await getDb();
@@ -23,7 +19,17 @@ export async function getMentorQuestionAccess() {
         AND m.Status = 'Accepted'
       ORDER BY m.UpdatedAt DESC, m.Id DESC
     `);
-  const subjectName = getSingleMentorSubject(result.recordset[0]?.Subjects);
+  return getSingleMentorSubject(result.recordset[0]?.Subjects);
+}
+
+export async function getMentorQuestionAccess() {
+  const session = await getSession();
+  if (!session || session.role !== "mentor") return null;
+
+  const mentorId = Number(session.sub);
+  if (!Number.isSafeInteger(mentorId) || mentorId < 1) return null;
+
+  const subjectName = await getMentorSubjectName(mentorId);
   if (!subjectName) {
     return { mentorId, subjectName: null, subjectId: null };
   }

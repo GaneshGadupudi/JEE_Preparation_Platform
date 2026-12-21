@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth-server";
 import { acceptWrittenSolutionRequest } from "@/lib/written-solutions-db";
+import { getMentorSubjectName } from "@/lib/mentor-question-access";
 
 export async function PATCH(request, context) {
   try {
@@ -14,8 +15,17 @@ export async function PATCH(request, context) {
 
     const { id } = await context.params;
     const mentorId = Number(session.sub);
+    const subjectName = session.role === "mentor"
+      ? await getMentorSubjectName(mentorId)
+      : null;
+    if (session.role === "mentor" && !subjectName) {
+      return NextResponse.json(
+        { error: "Your mentor account does not have an assigned subject." },
+        { status: 403 }
+      );
+    }
 
-    const updated = await acceptWrittenSolutionRequest(id, mentorId);
+    const updated = await acceptWrittenSolutionRequest(id, mentorId, subjectName);
 
     if (!updated) {
       return NextResponse.json(
