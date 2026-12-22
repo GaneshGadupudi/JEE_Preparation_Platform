@@ -22,14 +22,15 @@ import { evaluateDailyPractice, restoreDailyPracticeResponses } from "@/lib/dail
 import PyqQuestionCard from "@/components/PyqQuestionCard";
 import QuestionRichText from "@/components/QuestionRichText";
 import StudyCircle from "@/components/StudyCircle";
-import AiTutor from "@/components/AiTutor";
+import AiTutor, { AiTutorUsageProvider } from "@/components/AiTutor";
+import SiteHeader from "@/components/SiteHeader";
 import RequestWrittenSolutionButton from "@/components/mentor/RequestWrittenSolutionButton";
 import StudentWrittenSolutions from "@/components/student/StudentWrittenSolutions";
 import ResponsiveSelect from "@/components/ResponsiveSelect";
 import LoadingExperience from "@/components/LoadingExperience";
 import {
   BookOpen, BrainCircuit, Check, ChevronRight, CircleHelp, Clock3,
-  Flame, Home, LayoutDashboard, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Play, 
+  Flame, Home, LayoutDashboard, ListChecks, LogOut, PanelLeftClose, PanelLeftOpen, Play,
   BookMarked, PenTool, Sparkles, Target, Trophy, UserRound, Users, X, Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -1173,6 +1174,7 @@ function DashboardApp() {
         group: `${chapter.category ? `${chapter.category} · ` : ""}${chapter.name}`,
       }))),
   ];
+  const practiceCardHeight = "h-[min(38rem,80dvh)] sm:h-[min(42rem,82dvh)] lg:h-[min(46rem,84dvh)]";
   const pyqView = (
     <div className="space-y-4 sm:space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -1254,21 +1256,32 @@ function DashboardApp() {
         )}
         {!pyqData.loading && filteredPyqs.map((question, index) => (
           <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
-              <PyqQuestionCard
-                question={question}
-                index={(pyqPage - 1) * 20 + index}
-                onAttempt={(attempt) => logStrengthAttempt({
-                  d: dayKey(),
-                  src: question.source,
-                  s: question.subject,
-                  c: question.chapter,
-                  q: question.text,
-                  ok: attempt.isCorrect,
-                })}
-              />
+            <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:gap-4">
+              <div className="min-w-0">
+                <PyqQuestionCard
+                  question={question}
+                  index={(pyqPage - 1) * 20 + index}
+                  className={practiceCardHeight}
+                  navigation={{
+                    current: pyqQuestionNumber,
+                    total: pyqData.total,
+                    previousDisabled: pyqQuestionNumber <= 1 || pyqData.loading,
+                    nextDisabled: pyqQuestionNumber >= pyqData.total || pyqData.loading,
+                    onPrevious: previousPyqQuestion,
+                    onNext: nextPyqQuestion,
+                  }}
+                  onAttempt={(attempt) => logStrengthAttempt({
+                    d: dayKey(),
+                    src: question.source,
+                    s: question.subject,
+                    c: question.chapter,
+                    q: question.text,
+                    ok: attempt.isCorrect,
+                  })}
+                />
+              </div>
               {index === pyqQuestionIndex && (
-                <Card className="h-fit bg-gradient-to-b from-[#f4f1ff] to-white">
+                <Card className={`${practiceCardHeight} overflow-y-auto bg-gradient-to-b from-[#f4f1ff] to-white lg:p-4`}>
                   <AiTutor
                     key={`${question.source}:${question.id}`}
                     context={{
@@ -1298,22 +1311,6 @@ function DashboardApp() {
           </div>
         ))}
       </div>
-
-      {pyqData.total > 1 && (
-        <div className="rounded-2xl border border-[#e4e8f1] bg-white p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between gap-3 text-xs font-bold text-[#73809b]">
-            <span>Question {pyqQuestionNumber} of {pyqData.total}</span>
-            <span>{Math.round((pyqQuestionNumber / pyqData.total) * 100)}% complete</span>
-          </div>
-          <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-[#edf0f6]">
-            <div className="h-full rounded-full bg-[#7564ed] transition-all" style={{ width: `${(pyqQuestionNumber / pyqData.total) * 100}%` }} />
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:gap-3">
-            <Button className="w-full sm:w-auto" variant="ghost" disabled={pyqQuestionNumber <= 1 || pyqData.loading} onClick={previousPyqQuestion}>Previous question</Button>
-            <Button className="w-full sm:w-auto" disabled={pyqQuestionNumber >= pyqData.total || pyqData.loading} onClick={nextPyqQuestion}>Next question <ChevronRight size={15} /></Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 
@@ -1454,38 +1451,27 @@ function DashboardApp() {
       examDays={examDays}
     />
   );
-  const brand = (hideLabel) => <Link href="/" className="flex min-w-0 items-center gap-3" aria-label="JEE Compass home">
-    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#a897ff] to-[#6edcdb] font-extrabold text-[#1c2140]">J</span>
-    <span className={`text-base font-extrabold tracking-tight text-[#1d2945] ${hideLabel ? "lg:hidden" : ""}`}>JEE<span className="ml-0.5 block text-[8px] tracking-[.25em] text-[#808aa8]">COMPASS</span></span>
-  </Link>;
-
   return <div className="dashboard-theme min-h-screen overflow-x-clip bg-[#f7f8fc]">
-    <header className={`fixed inset-x-0 top-0 z-30 flex h-16 items-center gap-2 border-b border-[#e4e8f1] bg-white/95 px-3 backdrop-blur transition-[left] duration-200 sm:gap-3 sm:px-5 lg:px-8 ${collapsed ? "lg:left-16" : "lg:left-64"}`}>
-      <button onClick={() => setMenuOpen(true)} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-[#34405b] hover:bg-[#f4f5fb] lg:hidden" aria-label="Open navigation"><Menu size={22} /></button>
-      <div className="min-w-0 lg:hidden">{brand(false)}</div>
-      <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:ml-auto lg:flex">
-        {siteLinks.map(([href, label]) => <Link key={href} href={href} className={`whitespace-nowrap rounded-lg px-2 py-2 text-sm font-semibold ${href === "/dashboard" ? "bg-[#eef0ff] text-[#263252]" : "text-[#64728d] hover:bg-[#f4f5fb]"}`}>{label}</Link>)}
-      </nav>
-      <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-3">
-        <span className="hidden text-xs text-[#8994aa] xl:block">{new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>
-        <ThemeToggle className="!rounded-lg !border-[#e4e8f1]" />
-        {bell}
-        <button onClick={() => go("profile")} className="flex h-10 items-center gap-2 rounded-lg px-2 text-sm font-bold text-[#34405b] hover:bg-[#f4f5fb]" aria-label="My profile"><UserRound size={18} /><span className="hidden max-w-[9rem] truncate sm:inline lg:hidden xl:inline">{profile.name}</span></button>
-      </div>
-    </header>
+    <SiteHeader
+      active="My dashboard"
+      onMenuClick={() => { setSidebarCollapsed(false); setMenuOpen(true); }}
+      headerActions={bell}
+      desktopBreakpoint="lg"
+    />
 
-    <aside aria-label="Workspace navigation" className={`fixed inset-y-0 left-0 z-40 flex h-[100dvh] w-[min(18rem,calc(100vw-1rem))] flex-col border-r border-[#e4e8f1] bg-white transition-all duration-200 lg:translate-x-0 ${collapsed ? "lg:w-16" : "lg:w-64"} ${menuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
-      <div className={`flex h-16 shrink-0 items-center justify-between gap-2 border-b border-[#edf0f5] px-4 ${collapsed ? "lg:justify-center lg:px-0" : ""}`}>
-        {brand(collapsed)}
-        <button onClick={() => setMenuOpen(false)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[#6d7891] hover:bg-[#f4f5fb] lg:hidden" aria-label="Close navigation"><X size={20} /></button>
-      </div>
-
+    <aside aria-label="Workspace navigation" className={`fixed left-0 top-16 bottom-0 z-40 flex h-[calc(100dvh-4rem)] w-[min(18rem,calc(100vw-1rem))] flex-col border-r border-[#e4e8f1] bg-white transition-all duration-200 lg:translate-x-0 ${collapsed ? "lg:w-16" : "lg:w-64"} ${menuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
+        <div className="mb-2 flex justify-end lg:hidden">
+          <button onClick={() => setMenuOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg text-[#6d7891] hover:bg-[#f4f5fb]" aria-label="Close navigation"><X size={20} /></button>
+        </div>
         <div className="lg:hidden">
           <p className="px-3 text-[10px] font-extrabold tracking-[.18em] text-[#a0a8b9]">MAIN NAVIGATION</p>
           <nav aria-label="Main navigation" className="mb-5 mt-2 space-y-1">
             {siteLinks.map(([href, label]) => <Link key={href} href={href} onClick={() => setMenuOpen(false)} className={`block rounded-xl px-3 py-2.5 text-sm font-semibold ${href === "/dashboard" ? "bg-[#eef0ff] text-[#263252]" : "text-[#6d7891] hover:bg-[#f7f8fc]"}`}>{label}</Link>)}
           </nav>
+        </div>
+        <div className="mb-5 flex items-center gap-2 px-3 lg:hidden">
+          <ThemeToggle className="!rounded-lg !border-[#e4e8f1]" />
         </div>
         <p className={`px-3 text-[10px] font-extrabold tracking-[.18em] text-[#a0a8b9] ${collapsed ? "lg:hidden" : ""}`}>YOUR WORKSPACE</p>
         <nav aria-label="Workspace" className="mt-2 space-y-4">
@@ -1513,7 +1499,7 @@ function DashboardApp() {
     </aside>
     {menuOpen && <button aria-label="Close menu overlay" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-[35] bg-[#18223c]/30 lg:hidden" />}
 
-    <main className={`min-h-screen min-w-0 pt-16 transition-[padding] duration-200 ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
+    <main className={`min-h-screen min-w-0 transition-[padding] duration-200 ${collapsed ? "lg:pl-16" : "lg:pl-64"}`}>
       <nav aria-label="Dashboard navigation" className="sticky top-16 z-20 flex gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-[#e4e8f1] bg-white px-3 py-2 sm:px-5 lg:hidden">
         {navItems.map(([id, label, Icon]) => <button key={id} onClick={() => go(id)} aria-current={view === id ? "page" : undefined} className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-bold ${view === id ? "bg-[#f0edff] text-[#5e4bc1]" : "text-[#6d7891]"}`}><Icon size={15} />{label}</button>)}
       </nav>
@@ -1526,4 +1512,6 @@ function DashboardApp() {
   </div>;
 }
 
-export default function Dashboard() { return <DashboardApp />; }
+export default function Dashboard() {
+  return <AiTutorUsageProvider><DashboardApp /></AiTutorUsageProvider>;
+}

@@ -142,13 +142,13 @@ export default function AdminHeader({
       <div className="relative mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
         {/* Left: Brand & Admin Navigation */}
         <div className="flex min-w-0 items-center">
-          <Link href="/admin/dashboard" onClick={(event) => handleNavigationClick(event, "/admin/dashboard")} className="flex items-center gap-2.5">
+          <Link href="/admin/dashboard" onClick={(event) => handleNavigationClick(event, "/admin/dashboard")} aria-label="JEE Preparation Platform admin dashboard" className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-base shadow-sm">
               J
             </span>
             <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-              <span className="text-sm font-extrabold tracking-tight text-[#18223c]">
-                JEE Compass
+              <span className="max-w-[8.5rem] text-xs font-extrabold leading-tight tracking-tight text-[#18223c] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
+                JEE Preparation Platform
               </span>
               <span className="inline-flex items-center gap-1 rounded-md bg-[#f0edff] px-2 py-0.5 text-[10px] font-bold text-[#6366f1] border border-[#dcd8fb]">
                 <ShieldCheck size={11} />

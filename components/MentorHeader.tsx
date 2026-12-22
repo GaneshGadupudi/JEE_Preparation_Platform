@@ -61,13 +61,13 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 lg:px-8">
         {/* Left: Brand & Mentor Navigation */}
         <div className="flex items-center gap-2 sm:gap-5 min-w-0">
-          <Link href="/mentor/dashboard" className="flex items-center gap-2 shrink-0">
+          <Link href="/mentor/dashboard" aria-label="JEE Preparation Platform mentor dashboard" className="flex items-center gap-2 shrink-0">
             <span className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-sm sm:text-base shadow-sm">
               J
             </span>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs sm:text-sm font-extrabold tracking-tight text-[#18223c] hidden min-[480px]:inline">
-                JEE Compass
+              <span className="max-w-[8.5rem] text-xs font-extrabold leading-tight tracking-tight text-[#18223c] hidden min-[480px]:inline min-[640px]:max-w-none min-[640px]:whitespace-nowrap sm:text-sm">
+                JEE Preparation Platform
               </span>
               <span className="inline-flex items-center gap-1 rounded-md bg-[#f0edff] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-[#6366f1] border border-[#dcd8fb]">
                 <Award size={10} />

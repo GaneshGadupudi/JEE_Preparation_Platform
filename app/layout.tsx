@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "JEE Compass | Preparation Platform",
+  title: "JEE Preparation Platform",
   description: "A focused workspace for JEE preparation.",
 };
 

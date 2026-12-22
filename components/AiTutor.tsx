@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import { BrainCircuit, ImagePlus, Send, Sparkles, X } from "lucide-react";
 import QuestionRichText from "@/components/QuestionRichText";
@@ -33,6 +33,100 @@ type AiTutorProps = {
   answered?: boolean;
   children?: ReactNode;
 };
+
+type TutorUsageStatus = { usedToday: boolean; sessionInProgress: boolean };
+type CachedTutorUsage = TutorUsageStatus & { checkedAt: number; usageDate: string };
+type TutorUsageContextValue = {
+  status: TutorUsageStatus | null;
+  loading: boolean;
+  error: string;
+  loadUsage: (force?: boolean) => Promise<void>;
+  updateUsage: (status: TutorUsageStatus) => void;
+};
+
+const TutorUsageContext = createContext<TutorUsageContextValue | null>(null);
+const USAGE_CACHE_TTL_MS = 9 * 60 * 1000;
+const IN_PROGRESS_CACHE_TTL_MS = 60 * 1000;
+const usageDateFormatter = new Intl.DateTimeFormat("en", {
+  timeZone: "Asia/Kolkata",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function currentUsageDate() {
+  const parts = usageDateFormatter.formatToParts(new Date());
+  const part = (type: string) => parts.find((item) => item.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function isUsageExpired(usage: CachedTutorUsage) {
+  if (usage.usageDate !== currentUsageDate()) return true;
+  if (usage.sessionInProgress) return Date.now() - usage.checkedAt >= IN_PROGRESS_CACHE_TTL_MS;
+  return !usage.usedToday && Date.now() - usage.checkedAt >= USAGE_CACHE_TTL_MS;
+}
+
+export function AiTutorUsageProvider({ children }: { children: ReactNode }) {
+  const [usage, setUsage] = useState<CachedTutorUsage | null>(null);
+  const [requestLoading, setRequestLoading] = useState(false);
+  const [error, setError] = useState("");
+  const usageRef = useRef<CachedTutorUsage | null>(null);
+  const requestRef = useRef<Promise<void> | null>(null);
+
+  const updateUsage = useCallback((status: TutorUsageStatus) => {
+    const cached = { ...status, checkedAt: Date.now(), usageDate: currentUsageDate() };
+    usageRef.current = cached;
+    setUsage(cached);
+    setError("");
+  }, []);
+
+  const loadUsage = useCallback((force = false) => {
+    const cached = usageRef.current;
+    if (!force && cached && !isUsageExpired(cached)) return Promise.resolve();
+    if (requestRef.current) return requestRef.current;
+
+    setRequestLoading(true);
+    setError("");
+    const request = (async () => {
+      try {
+        const response = await fetch("/api/tutor", { cache: "no-store" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || "Unable to check today's AI Tutor availability.");
+        updateUsage({ usedToday: Boolean(data.usedToday), sessionInProgress: Boolean(data.inProgress) });
+      } catch (loadError) {
+        setError(loadError instanceof Error ? loadError.message : "Unable to check today's AI Tutor availability.");
+      } finally {
+        setRequestLoading(false);
+      }
+    })();
+    requestRef.current = request;
+    void request.finally(() => {
+      if (requestRef.current === request) requestRef.current = null;
+    });
+    return request;
+  }, [updateUsage]);
+  const loading = requestLoading || (!usage && !error) || Boolean(usage && isUsageExpired(usage) && !error);
+
+  useEffect(() => {
+    const handleTutorUsed = () => updateUsage({ usedToday: true, sessionInProgress: false });
+    window.addEventListener("ai-tutor-used", handleTutorUsed);
+    return () => window.removeEventListener("ai-tutor-used", handleTutorUsed);
+  }, [updateUsage]);
+
+  return <TutorUsageContext.Provider value={{
+    status: usage ? { usedToday: usage.usedToday, sessionInProgress: usage.sessionInProgress } : null,
+    loading,
+    error,
+    loadUsage,
+    updateUsage,
+  }}>{children}</TutorUsageContext.Provider>;
+}
+
+function useTutorUsage() {
+  const usage = useContext(TutorUsageContext);
+  if (!usage) throw new Error("AiTutor must be rendered inside AiTutorUsageProvider.");
+  return usage;
+}
 
 function readImageData(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -98,10 +192,15 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
   const [hintRequested, setHintRequested] = useState(false);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(false);
-  const [usageLoading, setUsageLoading] = useState(true);
-  const [usedToday, setUsedToday] = useState(false);
-  const [sessionInProgress, setSessionInProgress] = useState(false);
-  const [usageError, setUsageError] = useState("");
+  const {
+    status: usageStatus,
+    loading: usageLoading,
+    error: usageError,
+    loadUsage,
+    updateUsage,
+  } = useTutorUsage();
+  const usedToday = usageStatus?.usedToday || false;
+  const sessionInProgress = usageStatus?.sessionInProgress || false;
   const [pendingClaimToken, setPendingClaimToken] = useState<string | null>(null);
   const [usageSaving, setUsageSaving] = useState(false);
   const [usageSaveError, setUsageSaveError] = useState("");
@@ -121,31 +220,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
     for (const url of previewUrls.current) URL.revokeObjectURL(url);
   }, []);
 
-  const loadUsage = async () => {
-    setUsageLoading(true);
-    setUsageError("");
-    try {
-      const response = await fetch("/api/tutor", { cache: "no-store" });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Unable to check today's AI Tutor availability.");
-      setUsedToday(Boolean(data.usedToday));
-      setSessionInProgress(Boolean(data.inProgress));
-    } catch (error) {
-      setUsageError(error instanceof Error ? error.message : "Unable to check today's AI Tutor availability.");
-    } finally {
-      setUsageLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadUsage();
-    const handleTutorUsed = () => {
-      setUsedToday(true);
-      setSessionInProgress(false);
-    };
-    window.addEventListener("ai-tutor-used", handleTutorUsed);
-    return () => window.removeEventListener("ai-tutor-used", handleTutorUsed);
-  }, []);
+  useEffect(() => { void loadUsage(); }, [loadUsage]);
 
   // Confirm usage after the generated answer has been committed to the UI.
   useEffect(() => {
@@ -163,9 +238,8 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Unable to save today's AI Tutor session.");
+        updateUsage({ usedToday: true, sessionInProgress: false });
         if (!active) return;
-        setUsedToday(true);
-        setSessionInProgress(false);
         setPendingClaimToken(null);
         setUsageSaving(false);
         window.dispatchEvent(new Event("ai-tutor-used"));
@@ -178,7 +252,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
 
     completeSession();
     return () => { active = false; };
-  }, [pendingClaimToken, usageSaveAttempt]);
+  }, [pendingClaimToken, usageSaveAttempt, updateUsage]);
 
   const showHint = () => {
     if (hintRequestedRef.current) return;
@@ -215,8 +289,10 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (data.code === "AI_TUTOR_DAILY_LIMIT" || data.code === "AI_TUTOR_IN_PROGRESS") {
-          setUsedToday(data.code === "AI_TUTOR_DAILY_LIMIT");
-          setSessionInProgress(data.code === "AI_TUTOR_IN_PROGRESS");
+          updateUsage({
+            usedToday: data.code === "AI_TUTOR_DAILY_LIMIT",
+            sessionInProgress: data.code === "AI_TUTOR_IN_PROGRESS",
+          });
           setError(data.error || "Your AI Tutor session is unavailable right now.");
           return;
         }
@@ -237,7 +313,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         setDraft("");
         setImageFile(null);
         setImagePreview("");
-        setSessionInProgress(false);
+        updateUsage({ usedToday: false, sessionInProgress: true });
         setPendingClaimToken(data.claimToken);
       }
     } catch {
@@ -298,11 +374,11 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
     {usageLoading && <div role="status" className="mt-4 rounded-xl border border-[#e6e1f7] bg-[#f8f7ff] p-3 text-xs font-bold text-[#5e4bc1]">Checking today&apos;s free AI Tutor session…</div>}
     {!usageLoading && usageError && <div role="alert" className="mt-4 rounded-xl border border-[#f0d5d8] bg-[#fff6f6] p-3">
       <p className="text-xs font-bold leading-5 text-[#a34e5c]">{usageError}</p>
-      <button type="button" onClick={loadUsage} className="mt-2 text-xs font-extrabold text-[#5e4bc1] hover:underline">Try again</button>
+      <button type="button" onClick={() => loadUsage(true)} className="mt-2 text-xs font-extrabold text-[#5e4bc1] hover:underline">Try again</button>
     </div>}
-    {!usageLoading && (usedToday || sessionInProgress) && <div role="status" className="mt-4 rounded-xl border border-[#dcd8fb] bg-[#f4f1ff] p-4">
+    {!usageLoading && !usageError && !pendingClaimToken && (usedToday || sessionInProgress) && <div role="status" className="mt-4 rounded-xl border border-[#dcd8fb] bg-[#f4f1ff] p-4">
       <p className="text-sm font-extrabold text-[#3f356e]">{usedToday ? "Your free AI Tutor session for today is complete." : "Your AI Tutor session is already in progress."}</p>
-      <p className="mt-1 text-xs leading-5 text-[#68738b]">{usedToday ? "You have already used your free AI Tutor session for today. Please come back tomorrow!" : "Finish the session in your other tab before starting another one."}</p>
+      <p className="mt-1 text-xs leading-5 text-[#68738b]">{usedToday ? "You have already used your free AI Tutor session for today. Please come back tomorrow!" : "Finish the session before starting another one."}</p>
     </div>}
     {pendingClaimToken && <div role={usageSaveError ? "alert" : "status"} className="mt-4 rounded-xl border border-[#e6e1f7] bg-[#f8f7ff] p-3 text-xs">
       <p className="font-bold text-[#5e4bc1]">{usageSaveError ? "Your answer is displayed, but the daily session could not be confirmed." : "Your answer is ready. Saving today's session…"}</p>
