@@ -87,18 +87,20 @@ export default function ResponsiveSelect({
       if (!rect) return;
 
       const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-      const viewportHeight = window.innerHeight;
+      const viewport = window.visualViewport;
+      const viewportHeight = viewport?.height || window.innerHeight;
+      const viewportTop = viewport?.offsetTop || 0;
       const maxWidth = Math.max(0, viewportWidth - 16);
       const width = Math.min(Math.max(rect.width, Math.min(320, maxWidth)), maxWidth, 440);
-      const below = Math.max(0, viewportHeight - rect.bottom - 8);
-      const above = Math.max(0, rect.top - 8);
+      const below = Math.max(0, viewportTop + viewportHeight - rect.bottom - 8);
+      const above = Math.max(0, rect.top - viewportTop - 8);
       const maxHeight = Math.min(360, Math.max(0, viewportHeight - 16));
       const placeAbove = below < Math.min(maxHeight, 240) && above > below;
       const height = Math.min(maxHeight, placeAbove ? above : below);
 
       setPosition({
         left: Math.max(8, Math.min(rect.left, viewportWidth - width - 8)),
-        top: placeAbove ? rect.top - height - 4 : rect.bottom + 4,
+        top: Math.max(viewportTop + 8, placeAbove ? rect.top - height - 4 : rect.bottom + 4),
         width,
         maxHeight: height,
       });
@@ -116,12 +118,16 @@ export default function ResponsiveSelect({
       if (showSearch) searchRef.current?.focus();
       else if (!allowCustom) optionRefs.current[activeIndexRef.current]?.focus();
     });
+    window.visualViewport?.addEventListener("resize", updatePosition);
+    window.visualViewport?.addEventListener("scroll", updatePosition);
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
     document.addEventListener("pointerdown", closeOnOutsideClick);
 
     return () => {
       window.cancelAnimationFrame(frame);
+      window.visualViewport?.removeEventListener("resize", updatePosition);
+      window.visualViewport?.removeEventListener("scroll", updatePosition);
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
       document.removeEventListener("pointerdown", closeOnOutsideClick);

@@ -697,10 +697,10 @@ function ApplicationCard({
   const subjects = (app.subjects || "").split(",").map((s) => s.trim()).filter(Boolean);
 
   return (
-    <div className="group rounded-2xl border border-[#e4e8f1] bg-white p-4 sm:p-5 shadow-sm transition-all hover:border-[#cbd5e1] hover:shadow-md">
+    <div className="group min-w-0 rounded-2xl border border-[#e4e8f1] bg-white p-4 sm:p-5 shadow-sm transition-all hover:border-[#cbd5e1] hover:shadow-md">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         {/* Left Column: Applicant Core Info */}
-        <div className="flex-1 space-y-2">
+        <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <h3 className="text-base font-extrabold text-[#18223c] group-hover:text-[#6366f1] transition-colors">
               {app.fullName}
@@ -856,8 +856,10 @@ function ApplicationDetailModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-3xl rounded-3xl border border-[#e4e8f1] bg-white p-6 sm:p-8 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-label="Mentor application details" className="relative min-w-0 w-full max-w-3xl rounded-3xl border border-[#e4e8f1] bg-white p-6 sm:p-8 shadow-2xl max-h-[calc(100dvh-3rem)] overflow-y-auto">
         <button
+          type="button"
+          aria-label="Close dialog"
           onClick={onClose}
           className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-xl bg-[#fafbfe] border border-[#dfe5ef] text-[#73809b] hover:bg-[#f0f3fa] hover:text-[#18223c] transition-all"
         >
@@ -1059,7 +1061,7 @@ function ApplicationDetailModal({
 
           {/* Internal Admin Notes */}
           <div className="rounded-2xl border border-[#e4e8f1] bg-[#fafbfe] p-4 space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#46516b]">
                 Internal Admin Notes (Private)
               </h4>
@@ -1157,8 +1159,10 @@ function ApplicationDetailModal({
 function ScheduleInterviewModal({ app, form, setForm, onSubmit, onClose, actionBusy }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="relative w-full max-w-lg rounded-3xl border border-[#e4e8f1] bg-white p-6 sm:p-7 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-label="Schedule candidate interview" className="relative max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-3xl border border-[#e4e8f1] bg-white p-6 sm:p-7 shadow-2xl">
         <button
+          type="button"
+          aria-label="Close dialog"
           onClick={onClose}
           className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-xl bg-[#fafbfe] border border-[#dfe5ef] text-[#73809b] hover:bg-[#f0f3fa] hover:text-[#18223c] transition-all"
         >
@@ -1166,11 +1170,11 @@ function ScheduleInterviewModal({ app, form, setForm, onSubmit, onClose, actionB
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-50 text-purple-700 border border-purple-200">
             <Calendar className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-lg font-extrabold text-[#18223c]">Schedule Candidate Interview</h3>
+            <h3 className="pr-8 text-lg font-extrabold text-[#18223c]">Schedule Candidate Interview</h3>
             <p className="text-xs text-[#73809b]">
               For <span className="font-bold text-[#18223c]">{app.fullName}</span> ({app.email})
             </p>

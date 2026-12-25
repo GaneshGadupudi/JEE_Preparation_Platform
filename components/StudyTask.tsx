@@ -6,7 +6,7 @@ import { chapterContent } from "@/lib/chapters";
 import { weightLabel } from "@/lib/plan";
 import QuestionRichText from "@/components/QuestionRichText";
 
-const card = "rounded-2xl border border-[#e4e8f1] bg-white p-5";
+const card = "min-w-0 rounded-2xl border border-[#e4e8f1] bg-white p-5";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#7564ed] px-4 py-2.5 text-sm font-bold text-white shadow-[0_8px_20px_rgba(117,100,237,.2)] hover:bg-[#6655df] disabled:cursor-not-allowed disabled:opacity-40";
 const ghost = "inline-flex items-center justify-center gap-2 rounded-xl border border-[#dfe3ef] bg-white px-4 py-2.5 text-sm font-bold text-[#34405b] hover:bg-[#f3f1ff]";
 
@@ -63,12 +63,12 @@ export default function StudyTask({ task, nextTitle, onBack, onAnswer, onWrong, 
     if (!question) return <div className="space-y-5">{header}{title}<section className={card}><h2 className="text-lg font-extrabold text-[#27314c]">Practice questions coming soon</h2><p className="mt-2 text-sm leading-6 text-[#73809b]">Questions for this chapter are being added. You can mark this task complete for now.</p><button onClick={() => onComplete({ correct: 0, total: 0 })} className={`${primary} mt-5`}>Complete task{nextTitle ? " & go to next" : ""} <ChevronRight size={16} /></button></section></div>;
     return <div className="space-y-5">{header}{title}
       <section className={card}>
-        <div className="flex items-center justify-between text-xs"><span className="font-extrabold text-[#7564ed]">{task.chapter.toUpperCase()}</span><span className="text-[#8994aa]">Question {index + 1} of {questions.length}</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-extrabold text-[#7564ed]">{task.chapter.toUpperCase()}</span><span className="text-[#8994aa]">Question {index + 1} of {questions.length}</span></div>
         <h2 className="mt-4 whitespace-pre-wrap text-xl font-extrabold leading-8 text-[#25304b]"><QuestionRichText>{question.text}</QuestionRichText></h2>
         <div className="mt-6 grid gap-3 sm:grid-cols-2">{question.options.map((option, i) => { const reveal = picked !== null; const state = !reveal ? "border-[#e4e8f1] bg-[#fafbfe] hover:border-[#bcb2f0]" : i === question.answer ? "border-[#9ad7c9] bg-[#e4f8f5]" : i === picked ? "border-[#efc3c3] bg-[#fff1f1]" : "border-[#e4e8f1] bg-[#fafbfe] opacity-60"; return <button key={option} onClick={() => choose(i)} disabled={reveal} className={`min-h-14 rounded-xl border p-4 text-left text-sm font-semibold leading-6 transition ${state}`}>{String.fromCharCode(65 + i)}. <QuestionRichText>{option}</QuestionRichText></button>; })}</div>
         {picked !== null && <div className={`mt-5 whitespace-pre-wrap rounded-xl p-4 text-sm leading-6 ${picked === question.answer ? "bg-[#e4f8f5] text-[#247b70]" : "bg-[#fff1f1] text-[#a34e5c]"}`}><strong>{picked === question.answer ? "Correct!" : "Not quite. Added to your mistake book."}</strong> <QuestionRichText>{question.explanation}</QuestionRichText></div>}
         {picked !== null && picked !== question.answer && <div className="mt-4 rounded-xl border border-[#efc3c3] bg-white p-4"><p className="text-sm font-bold text-[#59647d]">Why was it wrong?</p><div className="mt-3 flex flex-wrap gap-2">{reasons.map((item) => <button key={item} onClick={() => { setReason(item); onReason(question.text, item); }} className={`rounded-full border px-3 py-1.5 text-xs font-bold ${reason === item ? "border-[#7564ed] bg-[#7564ed] text-white" : "border-[#dfe3ef] bg-white text-[#59647d] hover:bg-[#f3f1ff]"}`}>{item}</button>)}</div></div>}
-        <div className="mt-6 flex items-center justify-between border-t border-[#edf0f5] pt-5"><span className="text-xs text-[#8994aa]">{picked === null ? "Choose an answer to continue" : picked !== question.answer && !reason ? "Tell us why it was wrong to continue" : "Read the explanation, then continue"}</span><button disabled={picked === null || (picked !== question.answer && !reason)} onClick={next} className={primary}>{index === questions.length - 1 ? "See result" : "Next question"} <ChevronRight size={16} /></button></div>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f5] pt-5"><span className="text-xs text-[#8994aa]">{picked === null ? "Choose an answer to continue" : picked !== question.answer && !reason ? "Tell us why it was wrong to continue" : "Read the explanation, then continue"}</span><button disabled={picked === null || (picked !== question.answer && !reason)} onClick={next} className={primary}>{index === questions.length - 1 ? "See result" : "Next question"} <ChevronRight size={16} /></button></div>
       </section>
     </div>;
   }

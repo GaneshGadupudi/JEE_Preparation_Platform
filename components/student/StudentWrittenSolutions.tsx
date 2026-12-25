@@ -521,8 +521,8 @@ export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdate
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
         >
-          <div className="relative max-h-[90vh] max-w-xl w-full rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-[#e2e8f0]">
+          <div className="relative max-h-[calc(100dvh-2rem)] max-w-xl w-full rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto">
+            <div className="flex shrink-0 items-center justify-between gap-2 pb-3 border-b border-[#e2e8f0]">
               <div className="flex items-center gap-2">
                 <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#f0edff] text-[#7564ed]">
                   <PenTool size={16} />
@@ -651,26 +651,28 @@ export default function StudentWrittenSolutions({ onRequestOpen = null, onUpdate
       {/* Image Modal Viewer */}
       {viewingImage && (
         <div
+          aria-label={viewingImage.title}
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
         >
-          <div className="relative max-h-[90vh] max-w-4xl w-full rounded-2xl bg-white p-4 shadow-2xl overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-[#e2e8f0]">
+          <div className="relative max-h-[calc(100dvh-2rem)] max-w-4xl w-full rounded-2xl bg-white p-4 shadow-2xl overflow-hidden flex flex-col">
+            <div className="flex shrink-0 items-center justify-between gap-2 pb-3 border-b border-[#e2e8f0]">
               <h3 className="text-sm font-bold text-[#1e293b]">{viewingImage.title}</h3>
               <button
                 type="button"
+                aria-label="Close image viewer"
                 onClick={() => setViewingImage(null)}
                 className="rounded-lg p-1 text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#0f172a]"
               >
                 <X size={20} />
               </button>
             </div>
-            <div className="mt-3 flex-1 overflow-auto flex items-center justify-center bg-[#0f172a] rounded-xl p-2 min-h-[300px]">
+            <div className="mt-3 flex-1 overflow-auto flex items-center justify-center bg-[#0f172a] rounded-xl p-2 min-h-0">
               <img
                 src={viewingImage.url}
                 alt={viewingImage.title}
-                className="max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
+                className="max-h-[calc(100dvh-8rem)] w-auto max-w-full rounded-lg object-contain shadow-md"
               />
             </div>
           </div>

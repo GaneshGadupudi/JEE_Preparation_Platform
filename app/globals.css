@@ -13,7 +13,7 @@
 }
 
 * { box-sizing: border-box; }
-html { background: var(--canvas); }
+html { background: var(--canvas); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html::-webkit-scrollbar-track {
   background: linear-gradient(to bottom, var(--surface) 0 4rem, var(--canvas) 4rem);
   background-repeat: no-repeat;
@@ -24,7 +24,7 @@ html::-webkit-scrollbar-thumb {
   background-color: var(--scrollbar-thumb);
   background-clip: content-box;
 }
-body { margin: 0; min-width: 0; color: var(--ink); background: var(--canvas); font-family: Arial, Helvetica, sans-serif; }
+body { margin: 0; min-width: 0; color: var(--ink); background: var(--canvas); font-family: Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
 button { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 3px solid #a89dff; outline-offset: 3px; }
 .scrollbar-none::-webkit-scrollbar { display: none; }
@@ -59,4 +59,13 @@ html, body { transition: background-color .2s ease, color .2s ease; }
 .loading-orbit { animation: loading-orbit 1.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .login-gate, .login-gate-lock, .loading-shimmer, .loading-orbit { animation: none; transition: none; }
+}
+
+/* Keep intrinsic form and media widths inside narrow cards and grid columns. */
+input, textarea, select { min-width: 0; max-width: 100%; }
+fieldset { min-inline-size: 0; }
+img, video { max-width: 100%; }
+button > svg, a > svg { flex-shrink: 0; }
+@media (max-width: 767px) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), textarea, select { font-size: 16px; }
 }

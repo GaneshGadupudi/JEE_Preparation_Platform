@@ -761,28 +761,30 @@ export default function MentorWrittenSolutions() {
       {/* Fullscreen Photo Viewer Modal (Fully Mobile Responsive) */}
       {viewingImage && (
         <div
+          aria-label={viewingImage.title}
           role="dialog"
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-2 sm:p-4 backdrop-blur-xs"
         >
-          <div className="relative max-h-[92vh] max-w-4xl w-full rounded-2xl bg-white p-3 sm:p-5 shadow-2xl overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between pb-3 border-b border-[#e2e8f0]">
+          <div className="relative max-h-[calc(100dvh-1rem)] max-w-4xl w-full rounded-2xl bg-white p-3 sm:p-5 shadow-2xl overflow-hidden flex flex-col">
+            <div className="flex shrink-0 items-center justify-between gap-2 pb-3 border-b border-[#e2e8f0]">
               <h3 className="text-xs sm:text-sm font-bold text-[#1e293b] truncate pr-2">
                 {viewingImage.title}
               </h3>
               <button
                 type="button"
+                aria-label="Close image viewer"
                 onClick={() => setViewingImage(null)}
                 className="rounded-xl p-1.5 text-[#64748b] hover:bg-[#f1f5f9] hover:text-[#0f172a] transition"
               >
                 <X size={20} />
               </button>
             </div>
-            <div className="mt-3 flex-1 overflow-auto flex items-center justify-center bg-[#0f172a] rounded-xl p-2 min-h-[260px] sm:min-h-[360px]">
+            <div className="mt-3 flex-1 overflow-auto flex items-center justify-center bg-[#0f172a] rounded-xl p-2 min-h-0">
               <img
                 src={viewingImage.url}
                 alt={viewingImage.title}
-                className="max-h-[70vh] sm:max-h-[75vh] w-auto max-w-full rounded-lg object-contain shadow-md"
+                className="max-h-[calc(100dvh-8rem)] w-auto max-w-full rounded-lg object-contain shadow-md"
               />
             </div>
           </div>

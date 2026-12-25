@@ -18,5 +18,5 @@ export default function ContentPage({ title, intro, eyebrow, children, wide = fa
 type CardProps = { children?: ReactNode; className?: string; interactive?: boolean };
 
 export function Card({ children, className = "", interactive = false }: CardProps) {
-  return <article className={`rounded-2xl border border-[#e0e5ef] bg-white p-6 ${interactive ? "transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c6f5] hover:shadow-lg hover:shadow-indigo-100" : ""} ${className}`}>{children}</article>;
+  return <article className={`min-w-0 rounded-2xl border border-[#e0e5ef] bg-white p-4 sm:p-6 ${interactive ? "transition duration-200 hover:-translate-y-0.5 hover:border-[#c9c6f5] hover:shadow-lg hover:shadow-indigo-100" : ""} ${className}`}>{children}</article>;
 }

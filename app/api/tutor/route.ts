@@ -1,6 +1,7 @@
 import { HttpError, userRoute } from "@/lib/api-user";
 import { generateWithGeminiFallback, hasGeminiApiKey } from "@/lib/gemini-fallback.mjs";
 import { getDb, sql } from "@/lib/db";
+import { TUTOR_BOUNDARIES, TUTOR_PRESETS, TUTOR_RESPONSE_SCHEMA, parseTutorResponse } from "@/lib/tutor-policy.mjs";
 
 const SYSTEM_INSTRUCTION = "You are a patient, encouraging AI Tutor for students. Explain concepts step-by-step using clear examples, structured formatting, and simple language. If the student attaches a question image, read it carefully; if any part is unclear, ask them to clarify instead of guessing.";
 const FORMAT_RULES = [
@@ -189,7 +190,7 @@ function toGeminiError(error) {
   if (status === 400 && /api key/i.test(message)) return new HttpError(502, "The AI Tutor's API key was rejected. Check GEMINI_API_KEY.");
   if (status === 401 || status === 403) return new HttpError(502, "The AI Tutor's API key is not authorized.");
   if ([408, 500, 502, 503, 504].includes(status)) return new HttpError(503, `The configured Gemini models are temporarily unavailable (HTTP ${status}). Please try again shortly.`);
-  return new HttpError(502, error?.message || `The AI Tutor could not answer right now (HTTP ${status || "unknown"}). Please try again.`);
+  return new HttpError(502, "The AI Tutor could not answer right now. Please try again.");
 }
 
 export const GET = userRoute(async ({ userId }) => getDailyTutorStatus(userId));
@@ -208,7 +209,11 @@ export const POST = userRoute(async ({ userId, body }) => {
     throw new HttpError(503, "The AI Tutor is not set up yet: GEMINI_API_KEY is missing on the server.");
   }
 
-  const question = clean(body.question, MAX_QUESTION);
+  const preset = body.preset;
+  if (preset != null && (typeof preset !== "string" || !Object.prototype.hasOwnProperty.call(TUTOR_PRESETS, preset))) {
+    throw new HttpError(400, "Choose a valid AI Tutor action.");
+  }
+  const question = preset ? TUTOR_PRESETS[preset] : clean(body.question, MAX_QUESTION);
   const image = validateTutorImage(body.image);
   if (!question && !image) throw new HttpError(400, "Type a question or attach a question photo.");
   checkRate(userId);
@@ -221,7 +226,7 @@ export const POST = userRoute(async ({ userId, body }) => {
   // Gemini needs the conversation to start with a user turn.
   while (history.length && history[0].role !== "user") history.shift();
 
-  const systemInstruction = [SYSTEM_INSTRUCTION, FORMAT_RULES, describeContext(body.context)].filter(Boolean).join("\n\n");
+  const systemInstruction = [SYSTEM_INSTRUCTION, FORMAT_RULES, TUTOR_BOUNDARIES, describeContext(body.context)].filter(Boolean).join("\n\n");
 
   try {
     const userParts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = [
@@ -234,15 +239,25 @@ export const POST = userRoute(async ({ userId, body }) => {
         contents: [...history, { role: "user", parts: userParts }],
         config: {
           systemInstruction,
+          responseMimeType: "application/json",
+          responseSchema: TUTOR_RESPONSE_SCHEMA,
           temperature: 0.6,
           maxOutputTokens: 800,
           thinkingConfig: { thinkingLevel: "low" },
         },
       },
     });
-    const reply = response.text?.trim();
-    if (!reply) throw new HttpError(502, "The AI Tutor did not return an answer. Try rephrasing your question.");
-    return { reply, claimToken };
+    let result;
+    try {
+      result = parseTutorResponse(response.text || "");
+    } catch {
+      throw new HttpError(502, "The AI Tutor did not return a valid answer. Please try again.");
+    }
+    if (!result.relevant) {
+      await releaseDailyTutorUse(userId, claimToken);
+      return { reply: result.reply, offTopic: true };
+    }
+    return { reply: result.reply, claimToken };
   } catch (error) {
     await releaseDailyTutorUse(userId, claimToken).catch((releaseError) => {
       console.error("Unable to release failed AI Tutor usage claim:", releaseError);

@@ -14,6 +14,7 @@ type TutorMessage = {
   role: "user" | "model";
   text: string;
   imagePreview?: string;
+  hidden?: boolean;
 };
 
 type ImageAttachment = {
@@ -267,8 +268,8 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
     setShownHint(hint);
   };
 
-  const ask = async (raw?: string) => {
-    const question = String(raw ?? draft).trim();
+  const ask = async (preset?: { action: string; label: string }) => {
+    const question = preset ? preset.label : draft.trim();
     if ((!question && !imageFile) || loading || usageSaving || pendingClaimToken) return;
     setError("");
     setLoading(true);
@@ -280,7 +281,8 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          question,
+          question: preset ? undefined : question,
+          preset: preset?.action,
           history: messages.map(({ role, text }) => ({ role, text })),
           context,
           image,
@@ -298,12 +300,13 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         }
         setError(response.status === 401 ? "Your session has expired. Please log in again." : data.error || "The AI Tutor could not answer right now.");
       } else {
-        if (typeof data.reply !== "string" || !data.reply.trim() || typeof data.claimToken !== "string") {
+        if (typeof data.reply !== "string" || !data.reply.trim() || (data.offTopic !== true && typeof data.claimToken !== "string")) {
           setError("The AI Tutor response could not be displayed or confirmed. Please try again.");
           return;
         }
         const userMessage: TutorMessage = {
           role: "user",
+          hidden: Boolean(preset),
           text: question || "Please help me understand this question photo.",
           imagePreview: imageFile ? imagePreview : "",
         };
@@ -313,8 +316,10 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         setDraft("");
         setImageFile(null);
         setImagePreview("");
-        updateUsage({ usedToday: false, sessionInProgress: true });
-        setPendingClaimToken(data.claimToken);
+        if (data.offTopic !== true) {
+          updateUsage({ usedToday: false, sessionInProgress: true });
+          setPendingClaimToken(data.claimToken);
+        }
       }
     } catch {
       setError("Unable to read the photo or reach the AI Tutor. Check your connection and try again.");
@@ -325,8 +330,8 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
 
   const suggestions = hasQuestionContext
     ? [
-      ["Explain the concept", "Explain the main concept behind this question in simple terms."],
-      ...(answered ? [["Explain the solution", "Explain the full solution to this question step by step."]] : []),
+      ["Explain the concept", "concept"],
+      ...(answered ? [["Explain the solution", "solution"]] : []),
     ]
     : [];
 
@@ -389,7 +394,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
     </div>}
 
     {(messages.length > 0 || shownHint) && <div className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1" aria-live="polite">
-      {messages.map((message, index) => message.role === "user"
+      {messages.filter((message) => !message.hidden).map((message, index) => message.role === "user"
         ? <div key={index} className="ml-6 rounded-2xl rounded-br-md bg-[#7564ed] px-3 py-2 text-sm leading-6 text-white [overflow-wrap:anywhere]">
           <QuestionRichText>{message.text}</QuestionRichText>
           {message.imagePreview && <img src={message.imagePreview} alt="Question photo you shared" className="mt-2 max-h-48 rounded-lg bg-white object-contain" />}
@@ -460,7 +465,7 @@ export default function AiTutor({ context, answered, children }: AiTutorProps) {
         <BrainCircuit size={13} />Get a hint
       </button>}
       {!usedToday && !sessionInProgress && !pendingClaimToken && !usageLoading && !usageError && <>
-        {suggestions.map(([label, prompt]) => <button key={label} type="button" disabled={loading || usageSaving} onClick={() => ask(prompt)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
+        {suggestions.map(([label, action]) => <button key={label} type="button" disabled={loading || usageSaving} onClick={() => ask({ action, label })} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e1f7] bg-white px-2.5 py-1.5 text-xs font-bold text-[#5e4bc1] hover:bg-[#f7f5ff] disabled:opacity-50"><BrainCircuit size={13} />{label}</button>)}
         {messages.length > 0 && <button type="button" disabled={loading || usageSaving} onClick={clearChat} className="px-2 py-1.5 text-xs font-bold text-[#8994aa] hover:text-[#5e4bc1] disabled:opacity-50">Clear chat</button>}
       </>}
     </div>}

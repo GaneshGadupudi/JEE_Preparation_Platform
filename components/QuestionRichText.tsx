@@ -9,11 +9,11 @@ type QuestionRichTextProps = Omit<HTMLAttributes<HTMLSpanElement>, "children"> &
 export default function QuestionRichText({ children, className = "", ...props }: QuestionRichTextProps) {
   const segments = splitMathSegments(children);
   return (
-    <span {...props} className={className}>
+    <span {...props} className={`min-w-0 [overflow-wrap:anywhere] ${className}`}>
       {segments.map((segment, index) => segment.math !== undefined
         ? <span
           key={index}
-          className={segment.display ? "block overflow-x-auto py-1" : "inline"}
+          className={segment.display ? "block max-w-full overflow-x-auto py-1" : "inline-block max-w-full overflow-x-auto align-middle"}
           dangerouslySetInnerHTML={{
             __html: katex.renderToString(segment.math, {
               displayMode: segment.display,

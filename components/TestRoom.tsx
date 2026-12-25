@@ -16,7 +16,7 @@ const ELECTRONIC_DEVICE_LABELS = new Set(["cell phone", "laptop", "laptop comput
 const CAMERA_CONFIRMATION_FRAMES = 3;
 
 export function Card({ children, className = "" }) {
-  return <section className={`rounded-2xl border border-[#e4e8f1] bg-white p-5 ${className}`}>{children}</section>;
+  return <section className={`min-w-0 rounded-2xl border border-[#e4e8f1] bg-white p-4 sm:p-5 ${className}`}>{children}</section>;
 }
 
 // Timed question room with subject tabs, question palette, mark for review and confirm-to-submit.
@@ -326,7 +326,7 @@ export default function TestRoom({ eyebrow, title, noun = "test", questions, ses
 
   return <div ref={roomRef} className="fixed inset-0 z-50 overflow-y-auto bg-[#f7f8fc] p-4 sm:p-6 lg:p-8">
     <div className="mx-auto max-w-7xl space-y-5">
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#e4e8f1] bg-white px-4 py-3 shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e4e8f1] bg-white px-4 py-3 shadow-sm">
       <p className="text-xs font-bold text-[#59647d]">Exam mode is active. Use the Exit exam button to leave the dashboard.</p>
       <button onClick={() => setExitRequested(true)} className="rounded-lg px-3 py-1.5 text-xs font-bold text-[#6958d2] hover:bg-[#f0edff]">Exit exam</button>
     </div>
@@ -364,7 +364,7 @@ export default function TestRoom({ eyebrow, title, noun = "test", questions, ses
     </div>
     </div>
     {!secureMode && warningNumber === null && !exitRequested && <div className="fixed inset-0 z-20 grid place-items-center bg-[#18223c]/60 p-6" role="presentation">
-      <div role="dialog" aria-modal="true" aria-labelledby="secure-mode-title" className="w-full max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-7 text-center shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="secure-mode-title" className="max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-[#e4e8f1] bg-white p-7 text-center shadow-2xl">
         <p className="text-[10px] font-extrabold tracking-[.18em] text-[#7564ed]">SECURE EXAM MODE</p>
         <h2 id="secure-mode-title" className="mt-2 text-xl font-extrabold text-[#18223c]">Allow camera to begin</h2>
         <p className="mt-3 text-sm leading-6 text-[#59647d]">First allow camera access. After permission is granted, the exam will enter fullscreen mode and security monitoring will begin.</p>
@@ -373,7 +373,7 @@ export default function TestRoom({ eyebrow, title, noun = "test", questions, ses
       </div>
     </div>}
     {cameraBlocked && warningNumber === null && cameraWarningNumber === null && !exitRequested && <div className="fixed inset-0 z-20 grid place-items-center bg-[#18223c]/60 p-6" role="presentation">
-      <div role="dialog" aria-modal="true" aria-labelledby="camera-title" className="w-full max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-7 text-center shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="camera-title" className="max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-[#e4e8f1] bg-white p-7 text-center shadow-2xl">
         <p className="text-[10px] font-extrabold tracking-[.18em] text-[#7564ed]">CAMERA CHECK REQUIRED</p>
         <h2 id="camera-title" className="mt-2 text-xl font-extrabold text-[#18223c]">Enable camera verification</h2>
         <p className="mt-3 text-sm leading-6 text-[#59647d]">Keep your face visible and alone in the camera frame. The camera stays local to this browser; no video is uploaded.</p>
@@ -384,7 +384,7 @@ export default function TestRoom({ eyebrow, title, noun = "test", questions, ses
       </div>
     </div>}
     {(warningNumber !== null || cameraWarningNumber !== null || exitRequested) && <div className="fixed inset-0 z-30 grid place-items-center bg-[#18223c]/45 p-6" role="presentation">
-      <div role="alertdialog" aria-modal="true" aria-labelledby="tab-warning-title" className="w-full max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-7 text-center shadow-2xl">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="tab-warning-title" className="max-h-[calc(100dvh-3rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-[#e4e8f1] bg-white p-7 text-center shadow-2xl">
         <p className="text-[10px] font-extrabold tracking-[.18em] text-[#bd4a5a]">{exitRequested ? "LEAVING EXAM" : cameraWarningNumber !== null ? "CAMERA SECURITY ALERT" : "EXAM SECURITY ALERT"}</p>
         <h2 id="tab-warning-title" className="mt-2 text-xl font-extrabold text-[#18223c]">
           {exitRequested ? "Leave this exam?" : cameraWarningNumber >= 3 ? "Your exam has been submitted" : warningNumber >= 3 ? "Your exam has been submitted" : cameraAlert === "person" ? "Another person detected" : cameraAlert === "head" ? "Head movement detected" : cameraWarningNumber !== null ? "Electronic device detected" : "Tab switching detected"}

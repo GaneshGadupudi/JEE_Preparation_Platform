@@ -143,11 +143,11 @@ export default function AdminHeader({
         {/* Left: Brand & Admin Navigation */}
         <div className="flex min-w-0 items-center">
           <Link href="/admin/dashboard" onClick={(event) => handleNavigationClick(event, "/admin/dashboard")} aria-label="JEE Preparation Platform admin dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-base shadow-sm">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-base shadow-sm">
               J
             </span>
             <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
-              <span className="max-w-[8.5rem] text-xs font-extrabold leading-tight tracking-tight text-[#18223c] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
+              <span className="hidden max-w-[8.5rem] text-xs sm:inline font-extrabold leading-tight tracking-tight text-[#18223c] sm:max-w-none sm:whitespace-nowrap sm:text-sm">
                 JEE Preparation Platform
               </span>
               <span className="inline-flex items-center gap-1 rounded-md bg-[#f0edff] px-2 py-0.5 text-[10px] font-bold text-[#6366f1] border border-[#dcd8fb]">
@@ -207,7 +207,7 @@ export default function AdminHeader({
             onClick={() => setDark(!dark)}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
             title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#46516b] hover:bg-[#f0f3fa] hover:text-[#18223c] transition-all shadow-sm"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#46516b] hover:bg-[#f0f3fa] hover:text-[#18223c] transition-all shadow-sm"
           >
             {dark ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} />}
           </button>
@@ -227,7 +227,7 @@ export default function AdminHeader({
             type="button"
             onClick={requestLogout}
             title="Log Out"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#73809b] hover:border-[#dc8792] hover:bg-[#fff0f2] hover:text-[#bd4a5a] transition-all shadow-sm"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#73809b] hover:border-[#dc8792] hover:bg-[#fff0f2] hover:text-[#bd4a5a] transition-all shadow-sm"
           >
             <LogOut size={16} />
           </button>
@@ -237,7 +237,7 @@ export default function AdminHeader({
             aria-label={menuOpen ? "Close admin navigation" : "Open admin navigation"}
             aria-controls="admin-navigation"
             aria-expanded={menuOpen}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#46516b] xl:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#46516b] xl:hidden"
           >
             {menuOpen ? <X size={17} /> : <Menu size={17} />}
           </button>
@@ -245,8 +245,8 @@ export default function AdminHeader({
       </div>
       </header>
       {pendingNavigation && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#18223c]/45 p-4" role="presentation">
-          <div role="alertdialog" aria-modal="true" aria-labelledby="unsaved-changes-title" className="w-full max-w-md rounded-2xl border border-[#e4e8f1] bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#18223c]/45 p-4" role="presentation">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="unsaved-changes-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border border-[#e4e8f1] bg-white p-6 shadow-2xl">
             <h2 id="unsaved-changes-title" className="text-lg font-extrabold text-[#18223c]">Unsaved Changes</h2>
             <p className="mt-2 text-sm leading-6 text-[#73809b]">Save your chapter weightage changes before leaving this section?</p>
             <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

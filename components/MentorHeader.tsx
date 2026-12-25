@@ -58,11 +58,11 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#dfe5ef] bg-white backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 lg:flex-nowrap px-3 py-2.5 sm:px-6 lg:px-8">
         {/* Left: Brand & Mentor Navigation */}
-        <div className="flex items-center gap-2 sm:gap-5 min-w-0">
-          <Link href="/mentor/dashboard" aria-label="JEE Preparation Platform mentor dashboard" className="flex items-center gap-2 shrink-0">
-            <span className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-sm sm:text-base shadow-sm">
+        <div className="contents">
+          <Link href="/mentor/dashboard" aria-label="JEE Preparation Platform mentor dashboard" className="order-1 flex min-w-0 items-center gap-2">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#6366f1] to-[#8b5cf6] text-white font-extrabold text-sm sm:text-base shadow-sm">
               J
             </span>
             <div className="flex items-center gap-1.5">
@@ -77,7 +77,7 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
           </Link>
 
           {/* Navigation: Written Solutions */}
-          <nav className="flex items-center gap-1 sm:gap-1.5 border-l border-[#dfe5ef] pl-2 sm:pl-4 overflow-x-auto no-scrollbar">
+          <nav aria-label="Mentor navigation" className="order-3 flex w-full flex-wrap items-center gap-1 border-t border-[#dfe5ef] pt-2 lg:order-2 lg:w-auto lg:flex-nowrap lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
             <Link
               href="/mentor/dashboard?section=written"
               onClick={(e) => handleNavClick("written", e)}
@@ -102,20 +102,20 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
         </div>
 
         {/* Right: Theme Toggle, Mentor Identity, Logout */}
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 lg:order-3">
           {/* Light / Dark Mode Toggle */}
           <button
             type="button"
             onClick={() => setDark(!dark)}
             aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
             title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#46516b] hover:bg-[#f0f3fa] hover:text-[#18223c] transition-all shadow-sm"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#46516b] hover:bg-[#f0f3fa] hover:text-[#18223c] transition-all shadow-sm"
           >
             {dark ? <Sun size={15} className="text-amber-400" /> : <Moon size={15} />}
           </button>
 
           {/* Mentor Identity Pill (tablet / desktop) */}
-          <div className="hidden md:flex flex-col text-right">
+          <div className="hidden xl:flex flex-col text-right">
             <span className="text-xs font-bold text-[#18223c] max-w-[140px] truncate">
               {mentorUser?.name || "Mentor"}
             </span>
@@ -129,7 +129,7 @@ export default function MentorHeader({ currentTab = "written", onSelectTab = nul
             type="button"
             onClick={handleLogout}
             title="Log Out"
-            className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#73809b] hover:border-[#dc8792] hover:bg-[#fff0f2] hover:text-[#bd4a5a] transition-all shadow-sm"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#dfe5ef] bg-[#fafbfe] text-[#73809b] hover:border-[#dc8792] hover:bg-[#fff0f2] hover:text-[#bd4a5a] transition-all shadow-sm"
           >
             <LogOut size={15} />
           </button>

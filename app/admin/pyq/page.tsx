@@ -79,7 +79,7 @@ export default function AdminPyqPage() {
             </div>
           </div>
 
-    <div className="flex gap-2">{STATUSES.map((s) => <button key={s} onClick={() => { setStatus(s); setEditing(null); }} className={`${btn} ${status === s ? "bg-[#18223c] text-white" : "border border-[#dfe5ef] bg-white text-[#46516b]"}`}>{s} ({data.counts[s] || 0})</button>)}</div>
+    <div className="flex flex-wrap gap-2">{STATUSES.map((s) => <button key={s} onClick={() => { setStatus(s); setEditing(null); }} className={`${btn} ${status === s ? "bg-[#18223c] text-white" : "border border-[#dfe5ef] bg-white text-[#46516b]"}`}>{s} ({data.counts[s] || 0})</button>)}</div>
 
     {message && <p className={`rounded-xl p-3 text-sm ${message.error ? "bg-[#fff0f2] text-[#bd4a5a]" : "bg-[#e9f8f1] text-[#287e65]"}`}>{message.text}</p>}
 

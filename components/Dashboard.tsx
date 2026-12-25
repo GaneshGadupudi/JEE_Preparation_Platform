@@ -110,7 +110,7 @@ function Button({ children, variant = "primary", className = "", ...props }: But
 type CardProps = HTMLAttributes<HTMLElement> & { children?: ReactNode };
 
 function Card({ children, className = "", ...props }: CardProps) {
-  return <section {...props} className={`rounded-2xl border border-[#e4e8f1] bg-white p-5 ${className}`}>{children}</section>;
+  return <section {...props} className={`min-w-0 rounded-2xl border border-[#e4e8f1] bg-white p-4 sm:p-5 ${className}`}>{children}</section>;
 }
 
 function Metric({ icon: Icon, label, value, hint, tone }: { icon: LucideIcon; label: string; value: ReactNode; hint: ReactNode; tone: string }) {
@@ -121,6 +121,35 @@ function DashboardApp() {
   const [view, setView] = useState("overview");
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    if (desktop.matches) { setMenuOpen(false); return; }
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const sidebar = document.getElementById("workspace-navigation");
+    const controls = () => Array.from(sidebar?.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]') || [])
+      .filter((element) => element.getClientRects().length && getComputedStyle(element).visibility !== "hidden");
+    controls()[0]?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key !== "Tab") return;
+      const items = controls();
+      const first = items[0], last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    const onResize = () => { if (desktop.matches) setMenuOpen(false); };
+    document.addEventListener("keydown", onKey);
+    desktop.addEventListener("change", onResize);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+      desktop.removeEventListener("change", onResize);
+      previousFocus?.focus({ preventScroll: true });
+    };
+  }, [menuOpen]);
   const [completed, setCompleted] = useState([]);
   const [mistakes, setMistakes] = useState([]);
   const [registered, setRegistered] = useState(false);
@@ -911,7 +940,7 @@ function DashboardApp() {
           {rotationLimitedSubjects.length > 0 && ` To rotate a different three-question set, publish ${rotationLimitedSubjects.map((entry) => `${entry.required + 1 - entry.available} more unique ${entry.subject} question${entry.required + 1 - entry.available === 1 ? "" : "s"}`).join(" and ")}.`}
         </Card>
       )}
-      {practiceLoading || !loaded ? <LoadingExperience variant="practice" compact /> : practiceError && !currentQuestion ? <Card role="alert" className="text-sm text-[#bd4a5a]">{practiceError}</Card> : !currentQuestion ? <Card className="text-sm text-[#73809b]">No Daily Practice questions are published yet. Please check back soon.</Card> : <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
+      {practiceLoading || !loaded ? <LoadingExperience variant="practice" compact /> : practiceError && !currentQuestion ? <Card role="alert" className="text-sm text-[#bd4a5a]">{practiceError}</Card> : !currentQuestion ? <Card className="text-sm text-[#73809b]">No Daily Practice questions are published yet. Please check back soon.</Card> : <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_290px]">
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-extrabold text-[#7564ed]">{currentQuestion.subject.toUpperCase()}</span>
@@ -1174,7 +1203,7 @@ function DashboardApp() {
         group: `${chapter.category ? `${chapter.category} · ` : ""}${chapter.name}`,
       }))),
   ];
-  const practiceCardHeight = "h-[min(38rem,80dvh)] sm:h-[min(42rem,82dvh)] lg:h-[min(46rem,84dvh)]";
+  const practiceCardHeight = "xl:h-[min(46rem,84dvh)]";
   const pyqView = (
     <div className="space-y-4 sm:space-y-5">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -1256,7 +1285,7 @@ function DashboardApp() {
         )}
         {!pyqData.loading && filteredPyqs.map((question, index) => (
           <div key={`${question.source}-${question.id}`} className={index === pyqQuestionIndex ? "" : "hidden"}>
-            <div className="grid items-stretch gap-3 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:gap-4">
+            <div className="grid items-stretch gap-3 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:gap-4">
               <div className="min-w-0">
                 <PyqQuestionCard
                   question={question}
@@ -1391,7 +1420,7 @@ function DashboardApp() {
       <label className="mt-7 block text-xs font-semibold text-[#46516b]">One goal you are working towards
         <input value={profile.goal} onChange={(event) => setProfile({ ...profile, goal: event.target.value })} placeholder="e.g. Finish electrostatics revision this month" className="mt-2 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm font-normal" />
       </label>
-      <div className="mt-7 flex items-center gap-4">
+      <div className="mt-7 flex flex-wrap items-center gap-4">
         <Button onClick={async () => {
           setProfileMessage("");
           const response = await fetch("/api/preferences", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(profile) });
@@ -1404,7 +1433,7 @@ function DashboardApp() {
     </Card>
   </div>;
 
-  const liveSessions = <div className="space-y-5"><div className="flex items-start justify-between"><div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">LEARN FROM STUDENTS WHO&apos;VE BEEN THERE</p><h1 className="text-3xl font-extrabold text-[#18223c]">Live sessions</h1><p className="mt-2 text-sm text-[#73809b]">Online conversations and Q&amp;A with students from IITs, NITs and IIITs are being planned.</p></div><span className="rounded-full bg-[#fff3dc] px-3 py-1.5 text-[10px] font-extrabold tracking-widest text-[#b67821]">IN PLANNING</span></div><Card className="max-w-2xl"><CircleHelp size={22} className="text-[#7564ed]" /><p className="mt-4 text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">COMING SOON</p><h2 className="mt-2 text-xl font-extrabold text-[#27314c]">Real experiences. Practical guidance.</h2><p className="mt-2 text-sm leading-6 text-[#73809b]">We&apos;re working towards live online sessions where current students from IITs, NITs and IIITs can share their experiences and answer your questions about preparation and campus life.</p><p className="mt-3 text-sm leading-6 text-[#73809b]">Session dates, speakers and joining details will be shared once confirmed.</p></Card></div>;
+  const liveSessions = <div className="space-y-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="mb-2 text-[10px] font-extrabold tracking-[.18em] text-[#8993ac]">LEARN FROM STUDENTS WHO&apos;VE BEEN THERE</p><h1 className="text-3xl font-extrabold text-[#18223c]">Live sessions</h1><p className="mt-2 text-sm text-[#73809b]">Online conversations and Q&amp;A with students from IITs, NITs and IIITs are being planned.</p></div><span className="rounded-full bg-[#fff3dc] px-3 py-1.5 text-[10px] font-extrabold tracking-widest text-[#b67821]">IN PLANNING</span></div><Card className="max-w-2xl"><CircleHelp size={22} className="text-[#7564ed]" /><p className="mt-4 text-[10px] font-extrabold tracking-[.16em] text-[#8993ac]">COMING SOON</p><h2 className="mt-2 text-xl font-extrabold text-[#27314c]">Real experiences. Practical guidance.</h2><p className="mt-2 text-sm leading-6 text-[#73809b]">We&apos;re working towards live online sessions where current students from IITs, NITs and IIITs can share their experiences and answer your questions about preparation and campus life.</p><p className="mt-3 text-sm leading-6 text-[#73809b]">Session dates, speakers and joining details will be shared once confirmed.</p></Card></div>;
   const content = {
     overview,
     "study-plan": plan,
@@ -1459,7 +1488,7 @@ function DashboardApp() {
       desktopBreakpoint="lg"
     />
 
-    <aside aria-label="Workspace navigation" className={`fixed left-0 top-16 bottom-0 z-40 flex h-[calc(100dvh-4rem)] w-[min(18rem,calc(100vw-1rem))] flex-col border-r border-[#e4e8f1] bg-white transition-all duration-200 lg:translate-x-0 ${collapsed ? "lg:w-16" : "lg:w-64"} ${menuOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full"}`}>
+    <aside id="workspace-navigation" aria-label="Workspace navigation" className={`fixed left-0 top-16 bottom-0 z-40 flex h-[calc(100dvh-4rem)] w-[min(18rem,calc(100vw-1rem))] flex-col border-r border-[#e4e8f1] bg-white transition-[width,translate] duration-200 lg:translate-x-0 ${collapsed ? "lg:w-16" : "lg:w-64"} ${menuOpen ? "visible translate-x-0 shadow-2xl" : "invisible -translate-x-full lg:visible"}`}>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4">
         <div className="mb-2 flex justify-end lg:hidden">
           <button onClick={() => setMenuOpen(false)} className="grid h-9 w-9 place-items-center rounded-lg text-[#6d7891] hover:bg-[#f4f5fb]" aria-label="Close navigation"><X size={20} /></button>

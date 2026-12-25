@@ -48,7 +48,7 @@ export default function StudyCircle({ onInvitesChange }) {
   const copyCode = (value) => {
     navigator.clipboard?.writeText(value).then(() => { setCopied(value); setTimeout(() => setCopied(""), 1500); }).catch(() => {});
   };
-  const inputClass = "w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm";
+  const inputClass = "min-w-0 w-full rounded-xl border border-[#dfe5ef] bg-[#fafbfe] p-3 text-sm";
   const buttonClass = "rounded-xl bg-[#7564ed] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#6655df] disabled:opacity-50";
 
   return <div className="space-y-5">
@@ -61,14 +61,14 @@ export default function StudyCircle({ onInvitesChange }) {
     <div className="grid gap-4 md:grid-cols-2">
       <Card>
         <h2 className="text-sm font-extrabold text-[#27314c]">Create a group</h2>
-        <form onSubmit={async (event) => { event.preventDefault(); if (await request("POST", "/api/me/circle", { action: "create", name })) setName(""); }} className="mt-3 flex gap-2">
+        <form onSubmit={async (event) => { event.preventDefault(); if (await request("POST", "/api/me/circle", { action: "create", name })) setName(""); }} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} placeholder="e.g. Drop year warriors" aria-label="Group name" className={inputClass} />
           <button disabled={busy || name.trim().length < 2} className={buttonClass}>Create</button>
         </form>
       </Card>
       <Card>
         <h2 className="text-sm font-extrabold text-[#27314c]">Join with an invite code</h2>
-        <form onSubmit={async (event) => { event.preventDefault(); if (await request("POST", "/api/me/circle", { action: "join", code })) setCode(""); }} className="mt-3 flex gap-2">
+        <form onSubmit={async (event) => { event.preventDefault(); if (await request("POST", "/api/me/circle", { action: "join", code })) setCode(""); }} className="mt-3 flex flex-col gap-2 sm:flex-row">
           <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={8} placeholder="e.g. K7M2QX" aria-label="Invite code" className={`${inputClass} uppercase tracking-widest`} />
           <button disabled={busy || code.trim().length < 4} className={buttonClass}>Join</button>
         </form>
@@ -81,7 +81,7 @@ export default function StudyCircle({ onInvitesChange }) {
       <h2 className="text-sm font-extrabold text-[#27314c]">Invitations</h2>
       <div className="mt-3 divide-y divide-[#e6e1f7]">{invites.map((invite) => <div key={invite.groupId} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
         <p className="text-sm text-[#46516c]"><strong>{invite.invitedBy}</strong> invited you to join <strong>{invite.groupName}</strong></p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button disabled={busy} onClick={() => request("POST", "/api/me/circle", { action: "accept", groupId: invite.groupId })} className={buttonClass}>Accept</button>
           <button disabled={busy} onClick={() => request("POST", "/api/me/circle", { action: "decline", groupId: invite.groupId })} className="rounded-xl border border-[#dfe3ef] bg-white px-4 py-2.5 text-sm font-bold text-[#34405b] disabled:opacity-50">Decline</button>
         </div>
@@ -90,7 +90,7 @@ export default function StudyCircle({ onInvitesChange }) {
 
     {week && <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm font-bold text-[#46516c]">{weekOffset === 0 ? "This week" : weekOffset === -1 ? "Last week" : `${-weekOffset} weeks ago`} <span className="font-normal text-[#8994aa]">· {fmtDay(week.start)} – {fmtDay(week.end)}</span></p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button disabled={busy || !week.canGoBack} onClick={() => setWeekOffset((value) => value - 1)} className="inline-flex items-center gap-1 rounded-lg border border-[#dfe3ef] bg-white px-3 py-1.5 text-xs font-bold text-[#34405b] disabled:opacity-40"><ChevronLeft size={14} />Previous week</button>
         <button disabled={busy || weekOffset === 0} onClick={() => setWeekOffset((value) => value + 1)} className="inline-flex items-center gap-1 rounded-lg border border-[#dfe3ef] bg-white px-3 py-1.5 text-xs font-bold text-[#34405b] disabled:opacity-40">Next week<ChevronRight size={14} /></button>
         {weekOffset !== 0 && <button disabled={busy} onClick={() => setWeekOffset(0)} className="rounded-lg bg-[#f0edff] px-3 py-1.5 text-xs font-bold text-[#5e4bc1]">This week</button>}
@@ -111,7 +111,7 @@ export default function StudyCircle({ onInvitesChange }) {
           <button disabled={busy} onClick={() => { if (window.confirm(`Leave "${group.name}"?`)) request("DELETE", `/api/me/circle?group=${group.id}`); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-bold text-[#8994aa] hover:text-[#bd5050]"><LogOut size={14} />Leave</button>
         </div>
       </div>
-      <form onSubmit={async (event) => { event.preventDefault(); if (await request("POST", "/api/me/circle", { action: "invite", groupId: group.id, email: emails[group.id] })) setEmails((current) => ({ ...current, [group.id]: "" })); }} className="mt-4 flex gap-2">
+      <form onSubmit={async (event) => { event.preventDefault(); if (await request("POST", "/api/me/circle", { action: "invite", groupId: group.id, email: emails[group.id] })) setEmails((current) => ({ ...current, [group.id]: "" })); }} className="mt-4 flex flex-col gap-2 sm:flex-row">
         <input type="email" value={emails[group.id] || ""} onChange={(event) => setEmails((current) => ({ ...current, [group.id]: event.target.value }))} placeholder="Invite a friend by email" aria-label={`Invite a friend to ${group.name} by email`} className={inputClass} />
         <button disabled={busy || !(emails[group.id] || "").includes("@")} className={buttonClass}>Invite</button>
       </form>

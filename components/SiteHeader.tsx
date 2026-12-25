@@ -23,11 +23,11 @@ export default function SiteHeader({
   const usesLgBreakpoint = desktopBreakpoint === "lg";
   const containerDesktopClass = usesLgBreakpoint ? "lg:flex-nowrap" : "xl:flex-nowrap";
   const brandDesktopClass = usesLgBreakpoint
-    ? "lg:mr-3 lg:max-w-none lg:whitespace-nowrap"
-    : "xl:mr-3 xl:max-w-none xl:whitespace-nowrap";
+    ? "lg:mr-3 lg:flex-none lg:max-w-none lg:whitespace-nowrap"
+    : "xl:mr-3 xl:flex-none xl:max-w-none xl:whitespace-nowrap";
   const navDesktopClass = usesLgBreakpoint
-    ? "lg:static lg:flex lg:shrink-0 lg:flex-row lg:items-center lg:gap-0 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
-    : "xl:static xl:flex xl:shrink-0 xl:flex-row xl:items-center xl:gap-0 xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none";
+    ? "lg:max-h-none lg:overflow-visible lg:static lg:flex lg:shrink-0 lg:flex-row lg:items-center lg:gap-0 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none"
+    : "xl:max-h-none xl:overflow-visible xl:static xl:flex xl:shrink-0 xl:flex-row xl:items-center xl:gap-0 xl:border-0 xl:bg-transparent xl:p-0 xl:shadow-none";
   const navMobileClass = usesLgBreakpoint ? "lg:hidden" : "xl:hidden";
   const navLinkPaddingClass = usesLgBreakpoint ? "lg:px-2" : "xl:px-2";
   const menuButtonVisibilityClass = usesLgBreakpoint ? "lg:hidden" : "xl:hidden";
@@ -52,6 +52,13 @@ export default function SiteHeader({
         setAuthReady(true);
       });
   }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
 
   const logOut = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -82,17 +89,19 @@ export default function SiteHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#dfe5ef] bg-white/95 backdrop-blur">
-      <div className={`mx-auto flex min-h-16 max-w-[1120px] flex-wrap items-center gap-3 px-4 sm:px-5 ${containerDesktopClass}`}>
+      <div className={`mx-auto flex h-16 max-w-[1440px] items-center gap-2 sm:gap-3 px-4 sm:px-5 ${containerDesktopClass}`}>
         <Link
           href="/"
-          className={`mr-auto max-w-[calc(100%-52px)] whitespace-normal text-base font-extrabold leading-tight tracking-tight text-[#17213b] sm:text-lg ${brandDesktopClass}`}
+          className={`mr-auto min-w-0 flex-1 whitespace-normal text-base font-extrabold leading-tight tracking-tight text-[#17213b] sm:text-lg ${brandDesktopClass}`}
         >
           JEE Preparation Platform
         </Link>
         <nav
+          id="site-navigation"
+          aria-label="Site navigation"
           className={`${
             menuOpen
-              ? "absolute left-0 right-0 top-16 flex border-b border-[#dfe5ef] bg-white p-4 shadow-lg"
+              ? "absolute left-0 right-0 top-full flex max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-b border-[#dfe5ef] bg-white p-4 shadow-lg"
               : "hidden"
           } z-40 flex-col gap-1 ${navDesktopClass}`}
         >
@@ -204,8 +213,11 @@ export default function SiteHeader({
         </div>
         <button
           onClick={() => onMenuClick ? onMenuClick() : setMenuOpen(!menuOpen)}
-          aria-label={onMenuClick ? "Open dashboard navigation" : "Menu"}
-          className={`rounded-xl border border-[#dfe5ef] p-2 text-[#40506e] ${menuButtonVisibilityClass}`}
+          type="button"
+          aria-controls={onMenuClick ? "workspace-navigation" : "site-navigation"}
+          aria-expanded={onMenuClick ? undefined : menuOpen}
+          aria-label={onMenuClick ? "Open dashboard navigation" : menuOpen ? "Close menu" : "Menu"}
+          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#dfe5ef] text-[#40506e] ${menuButtonVisibilityClass}`}
         >
           <Menu size={18} />
         </button>

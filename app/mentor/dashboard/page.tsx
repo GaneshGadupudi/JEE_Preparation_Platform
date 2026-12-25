@@ -95,7 +95,7 @@ export default function MentorDashboardPage() {
       <main className="min-h-screen bg-[#f7f8fc] pb-16">
         <div className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8">
           <div className="mb-6">
-            <div className="mb-1 flex items-center gap-2">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1 rounded-full bg-[#f0edff] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#6353c6]">
                 <Shield size={11} /> MENTOR DESK
               </span>
